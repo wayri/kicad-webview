@@ -575,7 +575,9 @@
           y:(source.y-current.y)*current.zoom+(1-scale)*current.height/2};
       };
       let transform=offset(saved);
-      const outside=transform.scale<.22||transform.scale>4.5;
+      const outside=transform.scale<.76||transform.scale>1.55||
+        Math.abs(transform.x-(1-transform.scale)*current.width/2)>current.width*.24||
+        Math.abs(transform.y-(1-transform.scale)*current.height/2)>current.height*.24;
       if(outside){
         this.drawGeometry(true);
         saved=current;
@@ -625,7 +627,7 @@
         if(this.disposed)return;
         if(this.hoverCanvas)this.hoverCanvas.hidden=true;
         if(!this.drag?.moved&&!this.wheelMotion&&!this.touchMotion){this.draw();return;}
-        if(!this.bitmapMotionFrame()&&!this.motionFrame()){
+        if(!this.motionFrame()&&(root.KiCadMotionWebGL||!this.bitmapMotionFrame())){
           this.hideMotion();
           this.drawGeometry(true);
         }
