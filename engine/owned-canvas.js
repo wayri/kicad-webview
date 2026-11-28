@@ -531,9 +531,9 @@
 
     zoom_to_page(){this.paperVisible=true;const p=this.design?.page||{width:297,height:210};this.viewport.camera.bbox={x:-5,y:-5,w:p.width+10,h:p.height+10};}
 
-    background(){return this.dark?'#151820':'#e7ebf1';}
+    background(){return this.dark?'#0d1117':'#e7ebf1';}
 
-    paperColor(){return this.dark?'#1c2029':'#fdfdff';}
+    paperColor(){return this.dark?'#131720':'#fdfdff';}
 
     cameraState(){const c=this.viewport.camera;return {x:c.center.x,y:c.center.y,zoom:c.zoom,width:c.width,height:c.height,flipped:c.flipped};}
     canUseMotionTexture(){return this.hasSize&&!this.disposed&&this.acceleration!=='off'&&!this.motionFailed&&this.primitives.length>=MOTION_MIN_PRIMITIVES&&this.primitives.length<DENSE_PREVIEW_MIN_PRIMITIVES&&!this.renderPrimitives&&Boolean(root.KiCadMotionWebGL);}
@@ -575,9 +575,7 @@
           y:(source.y-current.y)*current.zoom+(1-scale)*current.height/2};
       };
       let transform=offset(saved);
-      const outside=transform.scale<.76||transform.scale>1.55||
-        Math.abs(transform.x-(1-transform.scale)*current.width/2)>current.width*.24||
-        Math.abs(transform.y-(1-transform.scale)*current.height/2)>current.height*.24;
+      const outside=transform.scale<.22||transform.scale>4.5;
       if(outside){
         this.drawGeometry(true);
         saved=current;
@@ -627,7 +625,7 @@
         if(this.disposed)return;
         if(this.hoverCanvas)this.hoverCanvas.hidden=true;
         if(!this.drag?.moved&&!this.wheelMotion&&!this.touchMotion){this.draw();return;}
-        if(!this.motionFrame()&&(root.KiCadMotionWebGL||!this.bitmapMotionFrame())){
+        if(!this.bitmapMotionFrame()&&!this.motionFrame()){
           this.hideMotion();
           this.drawGeometry(true);
         }

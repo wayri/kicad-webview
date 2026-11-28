@@ -17,7 +17,7 @@ const icons = {
 };
 const STYLE = `
 :host{--viewer-bg:#f4f7fa;--viewer-bar:#ffffff;--viewer-ink:#253445;--viewer-muted:#657588;--viewer-border:#dbe3eb;--viewer-hover:#edf3f8;--viewer-accent:#176b83;--viewer-active:#e6f3f5;--viewer-shadow:0 8px 28px #172c4220;display:flex;position:relative;flex-direction:column;font:12px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif}
-:host([data-theme="dark"]){--viewer-bg:#111a24;--viewer-bar:#182330;--viewer-ink:#e1eaf3;--viewer-muted:#99aabd;--viewer-border:#324254;--viewer-hover:#253548;--viewer-accent:#77d4df;--viewer-active:#23434d;--viewer-shadow:0 8px 28px #0005}
+:host([data-theme="dark"]){--viewer-bg:#0d1117;--viewer-bar:#090c10;--viewer-ink:#f0f6fc;--viewer-muted:#8b949e;--viewer-border:#232a36;--viewer-hover:#161b22;--viewer-accent:#3b82f6;--viewer-active:#2563eb;--viewer-active-ink:#ffffff;--viewer-shadow:0 12px 32px #000a}
 *{box-sizing:border-box}[hidden]{display:none!important}
 select option{background:var(--viewer-bar);color:var(--viewer-ink)}select option:disabled{color:var(--viewer-muted)}select{color-scheme:light}:host([data-theme="dark"]) select{color-scheme:dark}
 .viewer-toolbar{display:flex;align-items:center;gap:10px;flex:0 0 auto;min-height:48px;padding:7px 10px;background:var(--viewer-bar);color:var(--viewer-ink);border-bottom:1px solid var(--viewer-border);z-index:10;min-width:0}
@@ -29,7 +29,7 @@ select option{background:var(--viewer-bar);color:var(--viewer-ink)}select option
 .viewer-toolbar button,.viewer-toolbar summary{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:32px;min-height:32px;padding:6px;border:0;border-radius:6px;background:transparent;color:var(--viewer-muted);font:600 11px/1 system-ui;cursor:pointer;list-style:none;white-space:nowrap}
 .viewer-toolbar button:hover,.viewer-toolbar summary:hover{color:var(--viewer-ink);background:var(--viewer-hover)}
 .viewer-toolbar button:disabled{opacity:.38;cursor:default}
-.viewer-toolbar button[aria-pressed="true"]{color:var(--viewer-accent);background:var(--viewer-active);box-shadow:0 1px 3px #1023350b}
+.viewer-toolbar button[aria-pressed="true"]{color:var(--viewer-active-ink,var(--viewer-accent));background:var(--viewer-active);box-shadow:0 1px 3px #1023350b}
 .viewer-views button{padding:6px 9px;min-height:28px}
 .viewer-actions{display:flex;align-items:center;gap:3px;flex:0 0 auto;margin-left:auto}
 .viewer-toolbar button:focus-visible,.viewer-toolbar select:focus-visible,.viewer-toolbar summary:focus-visible,.viewer-notes:focus-visible{outline:2px solid var(--viewer-accent);outline-offset:2px}
