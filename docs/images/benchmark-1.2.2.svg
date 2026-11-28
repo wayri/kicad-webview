@@ -1,0 +1,100 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 360" width="960" height="360" role="img" aria-label="KiCad WebView v1.2.2 Shared Engine Pan and Zoom Performance Benchmarks">
+  <defs>
+    <style>
+      .bg { fill: #0d1117; }
+      .card { fill: #131720; stroke: #232a36; stroke-width: 1; }
+      .title { font: 600 16px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; fill: #f0f6fc; }
+      .subtitle { font: 400 12px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; fill: #8b949e; }
+      .panel-title { font: 600 13px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; fill: #e6edf3; }
+      .label { font: 500 12px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; fill: #c9d1d9; }
+      .sublabel { font: 400 11px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; fill: #8b949e; }
+      .val { font: 600 12px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fill: #f0f6fc; }
+      .val-good { font: 700 12px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fill: #34d399; }
+      .axis { stroke: #232a36; stroke-width: 1; }
+      .target { stroke: #10b981; stroke-width: 1.5; stroke-dasharray: 4 4; }
+      .target-txt { font: 600 10.5px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fill: #34d399; }
+      .bar-old { fill: #475569; rx: 4; }
+      .bar-old-warn { fill: #b45309; rx: 4; }
+      .bar-new { fill: #2563eb; rx: 4; }
+      .bar-new-em { fill: #10b981; rx: 4; }
+      .footer { font: 400 11px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; fill: #6e7681; }
+    </style>
+  </defs>
+
+  <rect class="bg" width="960" height="360" rx="12"/>
+  <text x="24" y="34" class="title">KiCad WebView v1.2.2 — Shared Engine Pan &amp; Zoom Benchmarks</text>
+  <text x="24" y="54" class="subtitle">3-second pan + wheel-zoom sweep · Microsoft Edge CDP (1600×960, DPR 1) · Lower is better</text>
+
+  <!-- Left Panel: p95 Frame Time (ms) -->
+  <rect class="card" x="24" y="72" width="446" height="246" rx="8"/>
+  <text x="42" y="98" class="panel-title">p95 Frame Time (ms)</text>
+  <text x="452" y="98" text-anchor="end" class="target-txt">60 FPS budget = 16.7 ms</text>
+
+  <line class="axis" x1="165" y1="114" x2="165" y2="286"/>
+  <line class="axis" x1="244" y1="114" x2="244" y2="286" stroke-opacity="0.4"/>
+  <line class="axis" x1="324" y1="114" x2="324" y2="286" stroke-opacity="0.4"/>
+  <line class="axis" x1="403" y1="114" x2="403" y2="286" stroke-opacity="0.4"/>
+  <line class="target" x1="192" y1="114" x2="192" y2="286"/>
+
+  <text x="42" y="138" class="label">wayri/KERO</text>
+  <text x="42" y="152" class="sublabel">Previous baseline</text>
+  <rect class="bar-old" x="165" y="126" width="92" height="24"/>
+  <text x="265" y="143" class="val">57.61 ms</text>
+
+  <text x="42" y="178" class="label">wayri/KERO</text>
+  <text x="42" y="192" class="sublabel">v1.2.2 shared engine</text>
+  <rect class="bar-new" x="165" y="166" width="27" height="24"/>
+  <text x="200" y="183" class="val-good">16.80 ms (3.4× faster)</text>
+
+  <text x="42" y="224" class="label">ESP32-P4-DevKit</text>
+  <text x="42" y="238" class="sublabel">WebGL 1.5× overscan</text>
+  <rect class="bar-old-warn" x="165" y="212" width="249" height="24"/>
+  <text x="422" y="229" class="val" text-anchor="end">156.82 ms</text>
+
+  <text x="42" y="264" class="label">ESP32-P4-DevKit</text>
+  <text x="42" y="278" class="sublabel">v1.2.2 shared engine</text>
+  <rect class="bar-new" x="165" y="252" width="27" height="24"/>
+  <text x="200" y="269" class="val-good">16.80 ms (9.3× faster)</text>
+
+  <text x="165" y="304" class="sublabel" text-anchor="middle">0</text>
+  <text x="244" y="304" class="sublabel" text-anchor="middle">50</text>
+  <text x="324" y="304" class="sublabel" text-anchor="middle">100</text>
+  <text x="403" y="304" class="sublabel" text-anchor="middle">150 ms</text>
+
+  <!-- Right Panel: Jank Frames (>33 ms) % -->
+  <rect class="card" x="490" y="72" width="446" height="246" rx="8"/>
+  <text x="508" y="98" class="panel-title">Jank Frames &gt; 33 ms (%)</text>
+  <text x="918" y="98" text-anchor="end" class="target-txt">Marble heap: −38.6%</text>
+
+  <line class="axis" x1="631" y1="114" x2="631" y2="286"/>
+  <line class="axis" x1="721" y1="114" x2="721" y2="286" stroke-opacity="0.4"/>
+  <line class="axis" x1="811" y1="114" x2="811" y2="286" stroke-opacity="0.4"/>
+  <line class="axis" x1="901" y1="114" x2="901" y2="286" stroke-opacity="0.4"/>
+
+  <text x="508" y="138" class="label">wayri/KERO</text>
+  <text x="508" y="152" class="sublabel">30.12 FPS · 105 MB</text>
+  <rect class="bar-old-warn" x="631" y="126" width="234" height="24"/>
+  <text x="872" y="143" class="val">51.96%</text>
+
+  <text x="508" y="178" class="label">wayri/KERO</text>
+  <text x="508" y="192" class="sublabel">59.88 FPS · 18 MB</text>
+  <rect class="bar-new-em" x="631" y="166" width="7" height="24"/>
+  <text x="646" y="183" class="val-good">1.11% (−50.9 pts)</text>
+
+  <text x="508" y="224" class="label">ESP32-P4-DevKit</text>
+  <text x="508" y="238" class="sublabel">59.88 FPS · 32 MB</text>
+  <rect class="bar-old" x="631" y="212" width="38" height="24"/>
+  <text x="677" y="229" class="val">8.41%</text>
+
+  <text x="508" y="264" class="label">ESP32-P4-DevKit</text>
+  <text x="508" y="278" class="sublabel">59.88 FPS · 46 MB</text>
+  <rect class="bar-new-em" x="631" y="252" width="9" height="24"/>
+  <text x="648" y="269" class="val-good">1.78% (4.7× less jank)</text>
+
+  <text x="631" y="304" class="sublabel" text-anchor="middle">0%</text>
+  <text x="721" y="304" class="sublabel" text-anchor="middle">20%</text>
+  <text x="811" y="304" class="sublabel" text-anchor="middle">40%</text>
+  <text x="901" y="304" class="sublabel" text-anchor="middle">60%</text>
+
+  <text x="24" y="342" class="footer">Boards: wayri/KERO (726 KB PCB) and OLIMEX/ESP32-P4-DevKit (3.17 MB PCB) · Shared owned-canvas.js gesture engine</text>
+</svg>
