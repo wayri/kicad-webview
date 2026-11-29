@@ -700,21 +700,37 @@
 
       const view=c.bbox;
       const margin=3/c.zoom,selectedPaint=[],drillPaint=[];
+      const fastProj=!c.quarterTurns&&!c.flipped,halfW=c.width/2,halfH=c.height/2,camX=c.center.x,camY=c.center.y,camZ=c.zoom;
+      const isDefaultPaint=this.paint===Viewport.prototype.paint;
       const candidates=this.renderPrimitives?[]:this.candidates({x:view.x-margin,y:view.y-margin,w:view.w+2*margin,h:view.h+2*margin});
+      const denseView=candidates.length>15000&&isDefaultPaint;
       const densePreview=preview&&this.primitives.length>=DENSE_PREVIEW_MIN_PRIMITIVES&&candidates.length>DENSE_PREVIEW_PAINT_LIMIT;
       const step=densePreview?Math.ceil(candidates.length/DENSE_PREVIEW_PAINT_LIMIT):1;
       const selectedOwner=densePreview&&this.selected?.kind==='footprint-hit'?(this.selected.ownerUuid||this.selected.uuid):null;
-      // Coalesce consecutive opaque straight copper strokes. Preserve painter
-      // order across style changes, fills, and selected geometry.
-      let pending = 0, strokeColor, strokeWidth;
+      // Coalesce consecutive opaque straight copper strokes, circles/vias/drills and pads.
+      let pending = 0, strokeColor, strokeWidth, circleBatch = null, polyBatch = null;
       const flushTracks = () => {
         if (!pending) return;
         ctx.stroke();
         ctx.restore();
         pending = 0;
       };
+      const flushCircles = () => {
+        if (!circleBatch) return;
+        ctx.fill();
+        ctx.restore();
+        circleBatch = null;
+      };
+      const flushPolys = () => {
+        if (!polyBatch) return;
+        ctx.fill();
+        ctx.restore();
+        polyBatch = null;
+      };
+      const flushAll = () => { flushTracks(); flushCircles(); flushPolys(); };
       const batchTrack = (p, color) => {
-        const width = Math.max(.65,(p.width||.15)*c.zoom);
+        flushCircles(); flushPolys();
+        const width = Math.max(.65,(p.width||.15)*camZ);
         if (pending && (strokeColor !== color || strokeWidth !== width || pending === 256)) flushTracks();
         if (!pending) {
           ctx.save();
@@ -726,16 +742,68 @@
           ctx.setLineDash?.([]);
           ctx.beginPath();
         }
-        const start = c.world_to_screen(p.points[0]), end = c.world_to_screen(p.points[1]);
-        ctx.moveTo(start.x,start.y);
-        ctx.lineTo(end.x,end.y);
+        if (fastProj) {
+          ctx.moveTo(halfW+(p.points[0].x-camX)*camZ, halfH+(p.points[0].y-camY)*camZ);
+          ctx.lineTo(halfW+(p.points[1].x-camX)*camZ, halfH+(p.points[1].y-camY)*camZ);
+        } else {
+          const start = c.world_to_screen(p.points[0]), end = c.world_to_screen(p.points[1]);
+          ctx.moveTo(start.x,start.y);
+          ctx.lineTo(end.x,end.y);
+        }
         pending++;
+      };
+      const batchCircle = (p, color) => {
+        flushTracks(); flushPolys();
+        const r = p.r * camZ + (!p.hole && p.stroke !== false ? Math.max(.65,(p.width||.15)*camZ)*0.5 : 0);
+        if (!(r > 0)) return;
+        if (circleBatch && (circleBatch.color !== color || circleBatch.count >= 1024)) flushCircles();
+        if (!circleBatch) {
+          ctx.save();
+          ctx.fillStyle = color;
+          ctx.globalAlpha = 1;
+          ctx.beginPath();
+          circleBatch = { color, count: 0 };
+        }
+        let sx, sy;
+        if (fastProj) { sx = halfW+(p.x-camX)*camZ; sy = halfH+(p.y-camY)*camZ; }
+        else { const q = c.world_to_screen(p); sx = q.x; sy = q.y; }
+        ctx.moveTo(sx + r, sy);
+        ctx.arc(sx, sy, r, 0, 6.283185307179586);
+        circleBatch.count++;
+      };
+      const batchPoly = (p, color) => {
+        flushTracks(); flushCircles();
+        const ps = points(p);
+        if (ps.length < 3) return;
+        if (polyBatch && (polyBatch.color !== color || polyBatch.count >= 1024)) flushPolys();
+        if (!polyBatch) {
+          ctx.save();
+          ctx.fillStyle = color;
+          ctx.globalAlpha = 1;
+          ctx.beginPath();
+          polyBatch = { color, count: 0 };
+        }
+        if (fastProj) {
+          ctx.moveTo(halfW+(ps[0].x-camX)*camZ, halfH+(ps[0].y-camY)*camZ);
+          for (let j = 1; j < ps.length; j++) ctx.lineTo(halfW+(ps[j].x-camX)*camZ, halfH+(ps[j].y-camY)*camZ);
+        } else {
+          let q = c.world_to_screen(ps[0]);
+          ctx.moveTo(q.x, q.y);
+          for (let j = 1; j < ps.length; j++) { q = c.world_to_screen(ps[j]); ctx.lineTo(q.x, q.y); }
+        }
+        ctx.closePath();
+        polyBatch.count++;
       };
       if(this.renderPrimitives)this.renderPrimitives(ctx,c,this);else for(let i=0;i<candidates.length;i++){
         const p=candidates[i],matches=this.netPrimitives.has(p);
         if(densePreview&&!matches&&p!==this.selected&&!(selectedOwner&&p.ownerUuid===selectedOwner)&&!p.frame&&p.layer!=='Edge.Cuts'){
           // Stagger the sample across groups so interleaved layers can remain visible.
           if(i%step!==Math.floor(i/step)%step||p.type==='text'||p.type==='image'||p.kind==='zone'||p.hole)continue;
+        }
+        if(denseView&&!matches&&p!==this.selected&&!p.frame&&p.layer!=='Edge.Cuts'){
+          if(p.type==='text'&&(p.fontHeight||p.size||1.27)*camZ<1.8)continue;
+          if(p.hole&&(p.r||0)*camZ<0.45)continue;
+          if((p.type==='circle'||p.type==='pad'&&p.r)&&(p.r||0)*camZ<0.35)continue;
         }
 
         if(!this.geometryVisible(p)||!this.inView(p,view))continue;
@@ -751,21 +819,29 @@
         if(dim&&this.isolateNet&&!p.hole&&p.layer!=='Edge.Cuts')continue;
 
         const style={color:dim&&this.highlightMode!=='bright'&&!p.hole?(this.dark?'#87919d':'#8b919a'):p.kind==='via'?'#c5aa6c':matches&&!p.hole&&this.selectionColor!=='source'?(this.pcb?'#ffe18b':this.dark?'#78d5ff':'#006ca8'):this.netClassColors?.get(p)||null,opacity:Math.min(dim&&!p.hole&&this.highlightMode!=='bright'&&p.layer!=='Edge.Cuts'?(this.pcb?.045:.38):1,layerDim&&!p.hole?.18:1)};
-        if (this.pcb && !this.netHighlight && !layerDim && !p.frame && !p.hole &&
-            p.kind === 'track' && p.type === 'line' && p.points?.length === 2 &&
-            !p.fill && !p.lineStyle && p.stroke !== false &&
-            (p.opacity === undefined || p.opacity === 1) && this.paint === Viewport.prototype.paint) {
-          batchTrack(p,this.strokeColor(p,style.color));
-          continue;
+        if (this.pcb && !this.netHighlight && !layerDim && !p.frame &&
+            (p.opacity === undefined || p.opacity === 1) && isDefaultPaint) {
+          if (!p.hole && p.kind === 'track' && p.type === 'line' && p.points?.length === 2 && !p.fill && !p.lineStyle && p.stroke !== false) {
+            batchTrack(p, this.strokeColor(p, style.color));
+            continue;
+          }
+          if ((p.type === 'circle' || p.type === 'pad' && p.r) && p.r && (p.fill === true || p.hole) && !p.lineStyle && !p.fillColor) {
+            batchCircle(p, this.strokeColor(p, style.color));
+            continue;
+          }
+          if (p.type === 'pad' && !p.r && p.fill === true && !p.lineStyle && !p.fillColor) {
+            batchPoly(p, this.strokeColor(p, style.color));
+            continue;
+          }
         }
-        flushTracks();
+        flushAll();
         if(this.pcb&&this.netHighlight&&this.highlightMode!=='bright'){
           if(p.hole)drillPaint.push({p,style});else if(matches)selectedPaint.push({p,style});else this.paint(p,style);
         }else this.paint(p,style);
 
       }
 
-      flushTracks();
+      flushAll();
       // Keep saved net copper above faint context, with physical drill cutouts last.
       for(const {p,style}of selectedPaint)this.paint(p,style);
       for(const {p,style}of drillPaint)this.paint(p,style);
