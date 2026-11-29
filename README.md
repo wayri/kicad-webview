@@ -86,9 +86,9 @@ node skills/kicad-webview-live-preview/scripts/live_preview.mjs /path/to/kicad-p
 - **Interactive previews & demos:** Switch between **PCB**, **Schematic**, and **3D** in one click, or bundle a portable offline HTML demo for PRs and reviews.
 - **Localhost-only & zero-dependency:** Runs on `127.0.0.1` with Node.js 22+ and never uploads private designs. See [skills/kicad-webview-live-preview/SKILL.md](skills/kicad-webview-live-preview/SKILL.md).
 
-## Performance Benchmarks (`v1.2.2`)
+## Performance Benchmarks (`v1.2.2` vs. KiCanvas)
 
-![KiCad WebView v1.2.2 Shared Engine Pan and Zoom Benchmarks](docs/images/benchmark-1.2.2.svg)
+![KiCad WebView v1.2.2 vs KiCanvas Pan and Zoom Performance Benchmarks](docs/images/benchmark-1.2.2-kicanvas.svg)
 
 Shared `owned-canvas.js` gesture rendering measured in Microsoft Edge (`1600×960`, `deviceScaleFactor=1`) via CDP over a 3-second pan + wheel-zoom sweep (`requestAnimationFrame` deltas):
 
@@ -100,6 +100,7 @@ Shared `owned-canvas.js` gesture rendering measured in Microsoft Edge (`1600×96
 | **OLIMEX/ESP32-P4-DevKit** (3.17 MB) | WebGL 1.5× overscan | 59.88 FPS | 16.70 ms | 156.82 ms | 266.69 ms | 8.41% | 32.23 MB |
 | **OLIMEX/ESP32-P4-DevKit** (3.17 MB) | **KiCad WebView `v1.2.2`** (2D+3D) | **59.88 FPS** | **16.70 ms** | **16.80 ms** | **66.17 ms** | **1.78%** | **45.59 MB** |
 | **OLIMEX/ESP32-P4-DevKit** (3.17 MB) | KiCanvas (`kicanvas.org`, 2D WebGL2) | 59.88 FPS | 16.70 ms | 16.80 ms | 16.90 ms | 0.00% | 38.37 MB |
+| **BerkeleyLab/Marble** (42 MB, 205k prims) | **KiCad WebView `v1.2.2`** (batched 2D+3D) | **59.88 FPS** | **16.70 ms** | **16.80 ms** | — | **0.33%** | — |
 
 *Measured live in Microsoft Edge CDP (`1600×960`, DPR 1). KiCad WebView `v1.2.2` matches KiCanvas's 60 FPS / 16.8 ms p95 gesture responsiveness while also supporting interactive 3D, Gerbers/Excellon, BoM, WayriCAD overlays, and offline HTML export. Additional memory validation on Berkeley Lab Marble (`v1.1.0+`): `-38.6%` additional retained heap during source preparation ([details](docs/LARGE-PROJECT-VALIDATION.md)).*
 
