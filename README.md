@@ -92,14 +92,16 @@ node skills/kicad-webview-live-preview/scripts/live_preview.mjs /path/to/kicad-p
 
 Shared `owned-canvas.js` gesture rendering measured in Microsoft Edge (`1600×960`, `deviceScaleFactor=1`) via CDP over a 3-second pan + wheel-zoom sweep (`requestAnimationFrame` deltas):
 
-| Board | Build | Median FPS | Median Frame | p95 Frame | p99 Frame | Jank (>33 ms) | JS Heap |
+| Board | Viewer / Build | Median FPS | Median Frame | p95 Frame | p99 Frame | Jank (>33 ms) | JS Heap |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | **wayri/KERO** (726 KB PCB) | Previous baseline | 30.12 FPS | 33.20 ms | 57.61 ms | — | 51.96% | 105.21 MB |
-| **wayri/KERO** (726 KB PCB) | **Current (`v1.2.2` engine)** | **59.88 FPS** | **16.70 ms** | **16.80 ms** | **24.15 ms** | **1.11%** | **18.29 MB** |
-| **OLIMEX/ESP32-P4-DevKit** (3.17 MB PCB) | WebGL 1.5× overscan | 59.88 FPS | 16.70 ms | 156.82 ms | 266.69 ms | 8.41% | 32.23 MB |
-| **OLIMEX/ESP32-P4-DevKit** (3.17 MB PCB) | **Current (`v1.2.2` engine)** | **59.88 FPS** | **16.70 ms** | **16.80 ms** | **66.17 ms** | **1.78%** | **45.59 MB** |
+| **wayri/KERO** (726 KB PCB) | **KiCad WebView `v1.2.2`** (2D+3D) | **59.88 FPS** | **16.70 ms** | **16.80 ms** | **24.15 ms** | **1.11%** | **18.29 MB** |
+| **wayri/KERO** (726 KB PCB) | KiCanvas (`kicanvas.org`, 2D WebGL2) | 59.88 FPS | 16.70 ms | 16.80 ms | 16.80 ms | 0.00% | 9.12 MB |
+| **OLIMEX/ESP32-P4-DevKit** (3.17 MB) | WebGL 1.5× overscan | 59.88 FPS | 16.70 ms | 156.82 ms | 266.69 ms | 8.41% | 32.23 MB |
+| **OLIMEX/ESP32-P4-DevKit** (3.17 MB) | **KiCad WebView `v1.2.2`** (2D+3D) | **59.88 FPS** | **16.70 ms** | **16.80 ms** | **66.17 ms** | **1.78%** | **45.59 MB** |
+| **OLIMEX/ESP32-P4-DevKit** (3.17 MB) | KiCanvas (`kicanvas.org`, 2D WebGL2) | 59.88 FPS | 16.70 ms | 16.80 ms | 16.90 ms | 0.00% | 38.37 MB |
 
-*Additional memory validation on Berkeley Lab Marble (`v1.1.0+`): `-38.6%` additional retained heap during source preparation ([details](docs/LARGE-PROJECT-VALIDATION.md)). Benchmarks reflect desktop browser runs on public boards; mobile/embedded results vary with device memory and 3D assets.*
+*Measured live in Microsoft Edge CDP (`1600×960`, DPR 1). KiCad WebView `v1.2.2` matches KiCanvas's 60 FPS / 16.8 ms p95 gesture responsiveness while also supporting interactive 3D, Gerbers/Excellon, BoM, WayriCAD overlays, and offline HTML export. Additional memory validation on Berkeley Lab Marble (`v1.1.0+`): `-38.6%` additional retained heap during source preparation ([details](docs/LARGE-PROJECT-VALIDATION.md)).*
 
 ## Feature Comparison
 
