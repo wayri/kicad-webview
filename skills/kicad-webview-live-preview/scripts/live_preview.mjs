@@ -112,7 +112,7 @@ function buildHtml() {
   <script>
     const statusEl = document.getElementById('status');
     let currentView = ${JSON.stringify(initialView)};
-    const viewer = new KiCadWebView.Viewer('#board', { theme: ${JSON.stringify(theme)} });
+    const viewer = new KiCadWebView.Viewer('#board', { theme: ${JSON.stringify(theme)}, allowDownload: true });
     async function loadDesign(reason) {
       statusEl.textContent = reason || 'Loading…';
       await viewer.load(${safeEntry} + '?t=' + Date.now(), { view: currentView });

@@ -14,6 +14,7 @@ const icons = {
   inspect: 'M4 3h16v18H4zM9 3v18M12 7h5M12 11h5M12 15h3',
   ruler: 'M3 17 17 3l4 4L7 21zM13 7l4 4M9 11l3 3M5 15l3 3',
   notes: 'M12 8v5M12 17h.01M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0',
+  download: 'M12 3v12m0 0-4-4m4 4 4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2',
 };
 const STYLE = `
 :host{--viewer-bg:#f4f7fa;--viewer-bar:#ffffff;--viewer-ink:#253445;--viewer-muted:#657588;--viewer-border:#dbe3eb;--viewer-hover:#edf3f8;--viewer-accent:#176b83;--viewer-active:#e6f3f5;--viewer-shadow:0 8px 28px #172c4220;display:flex;position:relative;flex-direction:column;font:12px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif}
@@ -60,15 +61,21 @@ select option{background:var(--viewer-bar);color:var(--viewer-ink)}select option
 `;
 
 const COMPACT_STYLE = `
-.viewer-toolbar{flex-wrap:nowrap;align-content:center;gap:4px;min-height:36px;height:36px;padding:2px 5px}
-.viewer-picker{flex:1 1 80px;max-width:none;min-height:0;overflow:hidden;gap:3px}.viewer-picker>.viewer-icon{display:none}.viewer-picker select{font:600 11px/1.2 system-ui;min-height:30px;padding:2px;max-width:100%}.viewer-name{font-size:11px}
-.viewer-views{padding:1px;gap:1px;border-radius:6px}.viewer-views button,.viewer-toolbar button,.viewer-toolbar summary{box-sizing:border-box;min-width:30px;min-height:30px;height:30px;padding:4px;font:600 11px/1 system-ui}.viewer-views button{padding-inline:4px}.viewer-views .viewer-icon{display:inline-flex}.viewer-actions{flex:0 0 auto;flex-wrap:nowrap;gap:2px;margin-left:0}
+.viewer-toolbar{flex-wrap:wrap;align-content:center;gap:4px 6px;min-height:38px;height:auto;padding:3px 6px}
+.viewer-picker{flex:1 1 90px;max-width:260px;min-height:0;overflow:hidden;gap:3px}.viewer-picker>.viewer-icon{display:none}.viewer-picker select{font:600 11px/1.2 system-ui;min-height:30px;padding:2px;max-width:100%}.viewer-name{font-size:11px}
+.viewer-views,.viewer-display-group{display:flex;align-items:center;padding:1px;gap:1px;border:1px solid var(--viewer-border);border-radius:6px;background:var(--viewer-bg)}
+.viewer-views button,.viewer-display-group button,.viewer-toolbar button,.viewer-toolbar summary{box-sizing:border-box;min-width:30px;min-height:30px;height:30px;padding:4px 6px;font:600 11px/1 system-ui}.viewer-views button{padding-inline:6px}.viewer-views .viewer-icon{display:inline-flex}.viewer-actions{display:flex;align-items:center;flex:0 0 auto;flex-wrap:wrap;gap:3px;margin-left:auto}
+.viewer-expand-control{display:inline-flex;align-items:center;gap:5px;padding:0 6px;min-height:30px;border:1px solid var(--viewer-border);border-radius:6px;background:var(--viewer-bg);color:var(--viewer-muted);font:600 11px/1 system-ui;white-space:nowrap}
+.viewer-expand-control input[type="range"]{width:68px;height:4px;margin:0;accent-color:var(--viewer-accent);cursor:pointer}
+.viewer-actions>.viewer-layers{position:relative}.viewer-actions>.viewer-layers>summary{display:inline-flex;align-items:center;gap:4px}.viewer-actions>.viewer-layers>summary::after{content:"Layers"}
+.viewer-actions>.viewer-layers .viewer-layer-list{position:absolute;right:0;top:calc(100% + 6px);z-index:20;min-width:210px;max-height:min(320px,65vh);overflow:auto}
 .viewer-more{position:static}.viewer-more>summary{gap:2px}.viewer-more>summary::-webkit-details-marker{display:none}.viewer-more[open]>summary{color:var(--viewer-accent);background:var(--viewer-active)}
-.viewer-more-panel{position:absolute;z-index:12;right:5px;top:calc(var(--viewer-toolbar-height,36px) + 3px);display:grid;gap:3px;width:min(252px,calc(100cqw - 10px));max-height:calc(100% - var(--viewer-toolbar-height,36px) - 8px);overflow:auto;overscroll-behavior:contain;padding:6px;border:1px solid var(--viewer-border);border-radius:7px;background:var(--viewer-bar);color:var(--viewer-ink);box-shadow:var(--viewer-shadow)}
-.viewer-more-panel>button,.viewer-more-panel>.viewer-layers>summary{justify-content:flex-start;width:100%;min-height:30px;height:auto}.viewer-more-panel>button::after,.viewer-more-panel>.viewer-layers>summary::after{content:attr(aria-label);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.viewer-more-panel>.viewer-layers{position:static}.viewer-more-panel .viewer-layer-list{position:static;inset:auto;width:100%;min-width:0;max-height:180px;overflow:auto;margin:3px 0;box-shadow:none}.viewer-more-panel .viewer-navigation{position:static;inset:auto;width:100%;max-width:none;max-height:none;overflow:visible;box-shadow:none}.viewer-more-panel .viewer-navigation button{min-width:0;min-height:30px}
+.viewer-more-panel{position:absolute;z-index:12;right:5px;top:calc(var(--viewer-toolbar-height,38px) + 3px);display:grid;gap:3px;width:min(252px,calc(100cqw - 10px));max-height:calc(100% - var(--viewer-toolbar-height,38px) - 8px);overflow:auto;overscroll-behavior:contain;padding:6px;border:1px solid var(--viewer-border);border-radius:7px;background:var(--viewer-bar);color:var(--viewer-ink);box-shadow:var(--viewer-shadow)}
+.viewer-more-panel>button,.viewer-more-panel>.viewer-layers>summary{justify-content:flex-start;width:100%;min-height:30px;height:auto}.viewer-more-panel>button::after,.viewer-more-panel>.viewer-layers>summary::after{content:attr(aria-label);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 :host([data-inset="true"]) .viewer-picker,:host([data-inset="true"]) .viewer-fit{display:none!important}
+@container (max-width:640px){.viewer-actions>.viewer-layers>summary::after,.viewer-btn-label{display:none}.viewer-expand-control span{display:none}.viewer-expand-control input[type="range"]{width:52px}}
 @container (max-width:360px){.viewer-views button span:not(.viewer-icon){display:none}.viewer-views button{min-width:30px;padding:4px}.viewer-views .viewer-icon{display:inline-flex}}
-@media(pointer:coarse){.viewer-toolbar{min-height:36px;height:36px}.viewer-toolbar button,.viewer-toolbar summary,.viewer-views button,.viewer-picker select{min-width:30px;min-height:30px;height:30px;font-size:11px}.viewer-more-panel .viewer-navigation button{min-height:30px}}
+@media(pointer:coarse){.viewer-toolbar{min-height:38px;height:auto}.viewer-toolbar button,.viewer-toolbar summary,.viewer-views button,.viewer-picker select{min-width:30px;min-height:30px;height:30px;font-size:11px}}
 `;
 
 /** Internal DOM module; the viewer keeps source/rendering state authoritative. */
@@ -112,11 +119,28 @@ export function createViewerChrome(viewer) {
   notesButton.setAttribute('aria-expanded', 'false');
   const measureButton=button('ruler','Measure distance',()=>viewer.setMeasuring(!viewer.renderer?.measuring));
   const inspectorButton = button('inspect', 'Inspect properties and parts', () => { moreMenu.open=false; layersMenu.open=false; highlightControls.menu.open=false; toggleNotes(false); viewer.setInspectorOpen(!viewer.inspector.isOpen()); });
+  const inspectLabel = make('span', 'viewer-btn-label'); inspectLabel.textContent = 'Properties'; inspectorButton.append(inspectLabel);
   inspectorButton.setAttribute('aria-expanded', 'false');
+  const downloadButton = button('download', 'Download current file', () => viewer.downloadCurrentFile());
+  const downloadLabel = make('span', 'viewer-btn-label'); downloadLabel.textContent = 'Download'; downloadButton.append(downloadLabel);
+  downloadButton.className = 'viewer-download'; downloadButton.hidden = true;
+  const displayGroup = make('div', 'viewer-display-group'); displayGroup.setAttribute('role', 'group'); displayGroup.setAttribute('aria-label', '3D display options'); displayGroup.hidden = true;
+  const displayButtons = [['realistic', 'Realistic'], ['layers', 'Layers'], ['translucent', 'Translucent']].map(([mode, text]) => {
+    const btn = make('button'); btn.type = 'button'; btn.textContent = text; btn.title = '3D display: ' + text; btn.setAttribute('aria-label', '3D display: ' + text); btn.setAttribute('aria-pressed', 'false');
+    btn.onclick = () => { Promise.resolve().then(() => viewer.setAppearance(mode)).catch(fail); };
+    displayGroup.append(btn);
+    return [mode, btn];
+  });
+  const expandControl = make('label', 'viewer-expand-control'); expandControl.hidden = true;
+  const expandCaption = make('span'); expandCaption.textContent = 'Expand';
+  const expandSlider = make('input'); expandSlider.type = 'range'; expandSlider.min = '0'; expandSlider.max = '100'; expandSlider.step = '1'; expandSlider.value = '0';
+  expandSlider.title = 'Expand 3D layers'; expandSlider.setAttribute('aria-label', 'Expand 3D layers');
+  expandSlider.oninput = () => { Promise.resolve().then(() => viewer.setExpand(Number(expandSlider.value), { animate: false })).catch(fail); };
+  expandControl.append(expandCaption, expandSlider);
   const moreMenu=make('details','viewer-more'),moreSummary=make('summary'),morePanel=make('div','viewer-more-panel');
   moreSummary.textContent='More';moreSummary.title='More viewer tools';moreSummary.setAttribute('aria-label','More viewer tools');
-  morePanel.append(fitPageButton,measureButton,inspectorButton,themeButton,highlightControls.menu,layersMenu,notesButton);moreMenu.append(moreSummary,morePanel);
-  actions.append(fitButton,moreMenu);
+  morePanel.append(fitPageButton,measureButton,themeButton,highlightControls.menu,notesButton);moreMenu.append(moreSummary,morePanel);
+  actions.append(displayGroup,expandControl,layersMenu,inspectorButton,downloadButton,fitButton,moreMenu);
   toolbar.append(picker, views, actions);
   const ToolbarObserver=doc.defaultView?.ResizeObserver||globalThis.ResizeObserver;
   const toolbarObserver=ToolbarObserver?new ToolbarObserver(()=>{const height=toolbar.getBoundingClientRect().height;viewer.root.style.setProperty('--viewer-toolbar-height',height+'px');}):null;
@@ -152,7 +176,6 @@ export function createViewerChrome(viewer) {
   }
   function update() {
     navigation.update();
-    if(navigation.panel.parentNode!==morePanel)morePanel.append(navigation.panel);
     fileSelect.hidden = !viewer.project; fileName.hidden = Boolean(viewer.project);
     fileName.textContent = viewer.path?.split('/').at(-1) || 'KiCad viewer'; fileName.title = viewer.path || 'Read-only KiCad viewer';
     const files = viewer.getFiles().filter(file => !/\.(wrl|glb)$/i.test(file.path)).map(file => file.path);
@@ -166,27 +189,43 @@ export function createViewerChrome(viewer) {
     layoutButton.hidden = threeButton.hidden = views.hidden = viewer.kind !== 'pcb';
     layoutButton.setAttribute('aria-pressed', String(viewer.view === 'pcb'));
     threeButton.setAttribute('aria-pressed', String(viewer.view === '3d'));
+    const is3d = viewer.view === '3d' && Boolean(viewer.renderer);
+    displayGroup.hidden = !is3d || typeof viewer.renderer?.setAppearance !== 'function';
+    const activeAppearance = is3d ? (viewer.renderer?.getAppearance?.() || viewer.modelOptions?.appearance || 'realistic') : null;
+    for (const [mode, btn] of displayButtons) btn.setAttribute('aria-pressed', String(mode === activeAppearance));
+    expandControl.hidden = !is3d || !(viewer.renderer?.setExpand || viewer.renderer?.setExplode);
+    if (!expandControl.hidden) {
+      const amount = Math.round(Number(viewer.renderer?.getExpand?.() ?? viewer.renderer?.getExplode?.() ?? 0) || 0);
+      expandSlider.value = String(Math.max(0, Math.min(100, amount)));
+    }
+    downloadButton.hidden = !viewer.allowDownload || !viewer.source;
     fitButton.disabled = !viewer.renderer;
     fitPageButton.hidden = !viewer.renderer || !['pcb','schematic'].includes(viewer.view);
     measureButton.hidden=viewer.view!=='manufacturing';measureButton.setAttribute('aria-pressed',String(Boolean(viewer.renderer?.measuring)));
     layerControls.update();highlightControls.update();
     setTheme(viewer.theme);
   }
+  const onExpandChange = event => {
+    const amount = Math.round(Number(event?.detail?.amount ?? 0) || 0);
+    expandSlider.value = String(Math.max(0, Math.min(100, amount)));
+  };
+  viewer.addEventListener?.('expandchange', onExpandChange);
   layerControls.menu.ontoggle=()=>{if(layerControls.menu.open){highlightControls.menu.open=false;toggleNotes(false);viewer.inspector.toggle(false);}};
   highlightControls.menu.ontoggle=()=>{if(highlightControls.menu.open){layerControls.menu.open=false;toggleNotes(false);viewer.inspector.toggle(false);}};
   fileSelect.onchange = () => viewer.openFile(fileSelect.value).catch(fail);
   const escape = event => { if (event.key === 'Escape') { toggleNotes(false); layersMenu.open = false; highlightControls.menu.open=false; moreMenu.open=false; } };
   viewer.surface.addEventListener?.('keydown', escape);
   return {
-    style, toolbar, fileSelect, layoutButton, threeButton, fitButton, moreMenu, themeButton, layersMenu, layerList, notesButton, measureButton, inspectorButton, layerFilter,
+    style, toolbar, fileSelect, layoutButton, threeButton, fitButton, moreMenu, themeButton, layersMenu, layerList, notesButton, measureButton, inspectorButton, layerFilter, downloadButton, displayGroup, expandControl, expandSlider, navigation,
     update, setTheme, setStatus, toggleNotes,
     dispose() {
       navigation.dispose();
+      viewer.removeEventListener?.('expandchange', onExpandChange);
       layerControls.menu.ontoggle=highlightControls.menu.ontoggle=null;layerControls.dispose();highlightControls.dispose();
       toolbarObserver?.disconnect();
       viewer.surface.removeEventListener?.('keydown', escape);
-      for (const node of [layoutButton, threeButton, fitButton, fitPageButton, themeButton, notesButton, measureButton, inspectorButton]) node.onclick = null;
-      fileSelect.onchange = layerFilter.oninput = null;
+      for (const node of [layoutButton, threeButton, fitButton, fitPageButton, themeButton, notesButton, measureButton, inspectorButton, downloadButton, ...displayButtons.map(([,b]) => b)]) node.onclick = null;
+      fileSelect.onchange = layerFilter.oninput = expandSlider.oninput = null;
     },
   };
 }

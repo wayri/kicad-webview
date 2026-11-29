@@ -76,6 +76,8 @@ Also available as a self-contained ES module (`dist/kivi-viewer.js`), a code-spl
 
 Give AI agents a live browser viewport while they place components, route traces, or edit schematics:
 
+![Live agentic KiCad WebView demo building a 10x10 mm relaxation oscillator PCB](docs/images/agentic-relax-osc-demo.gif)
+
 ```sh
 node skills/kicad-webview-live-preview/scripts/live_preview.mjs /path/to/kicad-project --view pcb --theme dark
 ```

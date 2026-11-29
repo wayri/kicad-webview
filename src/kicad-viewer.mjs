@@ -43,17 +43,19 @@ function awaitOperation(promise, signal) {
 
 /** Read-only, independently mounted schematic / PCB / 3D viewer. */
 export class KiCadViewer extends EventTarget {
-  constructor(target, { theme = 'light', loadAsset, assetPaths = [], inspectOnSelect = true, appearance = 'realistic', highlightStyle = 'dim', highlightColor = 'source' } = {}) {
+  constructor(target, { theme = 'light', loadAsset, assetPaths = [], inspectOnSelect = true, appearance = 'realistic', highlightStyle = 'dim', highlightColor = 'source', allowDownload = false } = {}) {
     super();
     const host = typeof target === 'string' ? document.querySelector(target) : target;
     if (!host?.append || !host?.ownerDocument) throw new TypeError('Choose a viewer container element.');
     if (owners.has(host)) throw new Error('This container already has a viewer.');
     if (!['light', 'dark'].includes(theme)) throw new TypeError('Theme must be light or dark.');
     if (typeof inspectOnSelect !== 'boolean') throw new TypeError('inspectOnSelect must be a boolean.');
+    if (typeof allowDownload !== 'boolean') throw new TypeError('allowDownload must be a boolean.');
     if (!['realistic', 'layers', 'translucent'].includes(appearance)) throw new TypeError('Choose realistic, layers or translucent appearance.');
     const highlight=inspection.highlightSettings(highlightStyle,highlightColor);
     this.highlightMode=highlight.mode;this.highlightColor=highlight.color;
     this.inspectOnSelect = inspectOnSelect;
+    this.allowDownload = allowDownload;
     this.host = host;
     this.theme = theme;
     this.modelOptions = { loadAsset, assetPaths, appearance };this.viewMemory=new ViewMemory();
@@ -452,6 +454,29 @@ export class KiCadViewer extends EventTarget {
   }
 
   getAppearance() { this.assertActive(); return this.view === '3d' ? this.renderer?.getAppearance?.() ?? null : null; }
+  setAllowDownload(enabled) {
+    this.assertActive();
+    if (typeof enabled !== 'boolean') throw new TypeError('allowDownload must be a boolean.');
+    this.allowDownload = enabled;
+    this.updateControls();
+    return this.allowDownload;
+  }
+  downloadCurrentFile() {
+    this.assertActive();
+    if (!this.allowDownload) throw new Error('File download is disabled for this viewer.');
+    if (!this.source || typeof this.source !== 'string') throw new Error('No downloadable KiCad drawing is loaded.');
+    const doc = this.host.ownerDocument, filename = (this.path?.split('/').pop() || (this.kind === 'schematic' ? 'schematic.kicad_sch' : 'board.kicad_pcb')).replace(/[\\/:*?"<>|]+/g, '_');
+    const blob = new Blob([this.source], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = doc.createElement('a');
+    link.href = url; link.download = filename; link.rel = 'noopener';
+    doc.body?.append?.(link);
+    link.click?.();
+    link.remove?.();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    this.emit('download', { filename, path: this.path, bytes: blob.size });
+    return { filename, bytes: blob.size };
+  }
 
   getRenderStats() {
     this.assertActive();
@@ -630,7 +655,7 @@ export function registerKiCadViewer(tag = 'kicad-viewer') {
   customElements.define(tag, class extends HTMLElement {
     connectedCallback() {
       if (this.viewer) return;
-      this.viewer = new KiCadViewer(this, { theme: this.getAttribute('theme') || 'light', inspectOnSelect:this.getAttribute('inspect-on-select')!=='false', highlightStyle:this.getAttribute('highlight-style')||'dim', highlightColor:this.getAttribute('highlight-color')||'source', appearance:this.getAttribute('appearance')||'realistic' });
+      this.viewer = new KiCadViewer(this, { theme: this.getAttribute('theme') || 'light', inspectOnSelect:this.getAttribute('inspect-on-select')!=='false', highlightStyle:this.getAttribute('highlight-style')||'dim', highlightColor:this.getAttribute('highlight-color')||'source', appearance:this.getAttribute('appearance')||'realistic', allowDownload:this.hasAttribute('allow-download') && this.getAttribute('allow-download')!=='false' });
       for (const name of ['ready', 'select', 'measure', 'analysis', 'error', 'viewchange', 'camerachange']) this.viewer.addEventListener(name,
         event => this.dispatchEvent(new CustomEvent(`kicad:${name}`, { detail: event.detail })));
       if (this.getAttribute('src')) this.viewer.load(this.getAttribute('src'), {
