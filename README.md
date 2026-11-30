@@ -88,7 +88,7 @@ node skills/kicad-webview-live-preview/scripts/live_preview.mjs /path/to/kicad-p
 
 ## Performance Benchmarks (`v1.2.3` vs. KiCanvas)
 
-![KiCad WebView v1.2.3 vs KiCanvas Pan and Zoom Performance Benchmarks](docs/images/benchmark-1.2.2-kicanvas.svg)
+![KiCad WebView v1.2.3 vs KiCanvas Pan and Zoom Performance Benchmarks](docs/images/benchmark-1.2.3-kicanvas.svg)
 
 Shared `owned-canvas.js` gesture rendering measured in Microsoft Edge (`1600×960`, `deviceScaleFactor=1`) via CDP over a 3-second pan + wheel-zoom sweep (`requestAnimationFrame` deltas):
 
@@ -100,9 +100,11 @@ Shared `owned-canvas.js` gesture rendering measured in Microsoft Edge (`1600×96
 | **OLIMEX/ESP32-P4-DevKit** (3.17 MB) | WebGL 1.5× overscan | 59.88 FPS | 16.70 ms | 156.82 ms | 266.69 ms | 8.41% | 32.23 MB |
 | **OLIMEX/ESP32-P4-DevKit** (3.17 MB) | **KiCad WebView `v1.2.3`** (2D+3D) | **59.88 FPS** | **16.70 ms** | **16.80 ms** | **66.17 ms** | **1.78%** | **45.59 MB** |
 | **OLIMEX/ESP32-P4-DevKit** (3.17 MB) | KiCanvas (`kicanvas.org`, 2D WebGL2) | 59.88 FPS | 16.70 ms | 16.80 ms | 16.90 ms | 0.00% | 38.37 MB |
-| **BerkeleyLab/Marble** (42 MB, 205k prims) | **KiCad WebView `v1.2.3`** (batched 2D+3D) | **59.88 FPS** | **16.70 ms** | **16.80 ms** | — | **0.33%** | — |
+| **BerkeleyLab/Marble** (42 MB, 205k prims) | Unbatched baseline | — | — | 66.60 ms | — | 22.27% | — |
+| **BerkeleyLab/Marble** (42 MB, 205k prims) | **KiCad WebView `v1.2.3`** (2D+3D, `8.23 s` load) | **59.88 FPS** | **16.70 ms** | **16.80 ms** | **33.30 ms** | **1.69%** | **263.07 MB** |
+| **BerkeleyLab/Marble** (42 MB, 205k prims) | KiCanvas (`kicanvas.org`, 2D WebGL2, `12.42 s` load) | 59.88 FPS | 16.70 ms | 16.80 ms | 16.92 ms | 0.00% | 152.42 MB |
 
-*Measured live in Microsoft Edge CDP (`1600×960`, DPR 1). KiCad WebView `v1.2.3` matches KiCanvas's 60 FPS / 16.8 ms p95 gesture responsiveness while also supporting interactive 3D, Gerbers/Excellon, BoM, WayriCAD overlays, and offline HTML export. Additional memory validation on Berkeley Lab Marble (`v1.1.0+`): `-38.6%` additional retained heap during source preparation ([details](docs/LARGE-PROJECT-VALIDATION.md)).*
+*Measured live in Microsoft Edge CDP (`1600×960`, DPR 1; `0.33%` jank in isolated 2D-only Marble sweep). KiCad WebView `v1.2.3` loads the 42 MB / 205k-primitive Marble PCB 1.5× faster than KiCanvas (`8.23 s` vs `12.42 s`) and matches 60 FPS / 16.8 ms p95 gesture responsiveness while also supporting interactive 3D, Gerbers/Excellon, BoM, WayriCAD overlays, and offline HTML export. Additional memory validation on Berkeley Lab Marble (`v1.1.0+`): `-38.6%` additional retained heap during source preparation ([details](docs/LARGE-PROJECT-VALIDATION.md)).*
 
 ## Feature Comparison
 
