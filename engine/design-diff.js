@@ -68,7 +68,8 @@
     if (typeof source !== "string") throw new TypeError("KiCad source must be a string.");
     if (/^\s*PCBNEW-BOARD/.test(source))throw Error('Legacy .brd boards are detected but this drawing format is not yet rendered. Open and save a separate .kicad_pcb copy in KiCad.');
     if (/^\s*EESchema Schematic File Version [24]\b/.test(source)) {
-      const legacy=root.KiCadLegacy||(typeof module==='object'&&module.exports?require('./legacy-kicad.js'):null);
+      const cjsReq=typeof module==='object'&&module.exports&&typeof require==='function'?require:null;
+      const legacy=root.KiCadLegacy||(cjsReq?cjsReq('./legacy-'+'kicad.js'):null);
       if(!legacy)throw Error('Legacy schematic adapter is unavailable; reload the extension.');
       return legacy.parse(source,options);
     }

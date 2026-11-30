@@ -4,7 +4,7 @@
 <p align="center">
   <a href="LICENSE"><img alt="License: MPL 2.0" src="https://img.shields.io/badge/license-MPL_2.0-42dbca"></a>
   <a href="https://github.com/wayri/kicad-webview/actions/workflows/ci.yml"><img alt="Viewer checks" src="https://github.com/wayri/kicad-webview/actions/workflows/ci.yml/badge.svg?branch=main"></a>
-  <a href="https://github.com/wayri/kicad-webview/releases/tag/v1.2.3"><img alt="Release 1.2.3" src="https://img.shields.io/badge/version-1.2.3-2563eb"></a>
+  <a href="https://github.com/wayri/kicad-webview/releases/tag/v1.2.4"><img alt="Release 1.2.4" src="https://img.shields.io/badge/version-1.2.4-2563eb"></a>
   <a href="https://www.npmjs.com/package/@wayrisignals/kicad-webview"><img alt="npm" src="https://img.shields.io/npm/v/@wayrisignals/kicad-webview?color=cb3837"></a>
   <a href="https://wayri.github.io/kicad-webview/docs/"><img alt="Documentation" src="https://img.shields.io/badge/docs-online-blue"></a>
   <a href="https://wayri.github.io/kicad-webview/sponsor/"><img alt="Sponsor" src="https://img.shields.io/badge/Sponsor-development-ea4aaa?logo=githubsponsors&amp;logoColor=white"></a>
@@ -21,11 +21,11 @@
 
 **KiCad WebView** is a client-side JavaScript SDK for embedding read-only **KiCad schematics, PCB layouts, interactive 3D boards, Gerbers, and BoMs** in websites, docs, blogs, and apps. Everything runs in browser memory — no KiCad installation, account, or rendering server needed. **Free to use, including commercially, under MPL-2.0.**
 
-## Quick Start (`v1.2.3`)
+## Quick Start (`v1.2.4`)
 
 ### npm / ES Module
 ```sh
-npm install @wayrisignals/kicad-webview@1.2.3
+npm install @wayrisignals/kicad-webview@1.2.4
 ```
 ```js
 import { Viewer } from '@wayrisignals/kicad-webview';
@@ -37,7 +37,7 @@ await viewer.load('/designs/project.zip', { view: '3d' });
 ### Direct CDN (No Build Step)
 ```html
 <div id="board" style="height: 70dvh; min-height: 360px"></div>
-<script src="https://cdn.jsdelivr.net/npm/@wayrisignals/kicad-webview@1.2.3/dist/kicad-webview.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@wayrisignals/kicad-webview@1.2.4/dist/kicad-webview.min.js"></script>
 <script>
   const viewer = new KiCadWebView.Viewer('#board', { theme: 'dark' });
   viewer.load('/designs/project.zip', { view: '3d' }).catch(console.error);
@@ -86,25 +86,25 @@ node skills/kicad-webview-live-preview/scripts/live_preview.mjs /path/to/kicad-p
 - **Interactive previews & demos:** Switch between **PCB**, **Schematic**, and **3D** in one click, or bundle a portable offline HTML demo for PRs and reviews.
 - **Localhost-only & zero-dependency:** Runs on `127.0.0.1` with Node.js 22+ and never uploads private designs. See [skills/kicad-webview-live-preview/SKILL.md](skills/kicad-webview-live-preview/SKILL.md).
 
-## Performance Benchmarks (`v1.2.3` vs. KiCanvas)
+## Performance Benchmarks (`v1.2.4` WebGL2 vs. KiCanvas)
 
-![KiCad WebView v1.2.3 vs KiCanvas Pan and Zoom Performance Benchmarks](docs/images/benchmark-1.2.3-kicanvas.svg)
+![KiCad WebView v1.2.4 vs KiCanvas Pan, Zoom, Memory and Cross-Selection Benchmarks](docs/images/benchmark-1.2.4-kicanvas.svg)
 
-Shared `owned-canvas.js` gesture rendering measured in Microsoft Edge (`1600×960`, `deviceScaleFactor=1`) via CDP over a 3-second pan + wheel-zoom sweep (`requestAnimationFrame` deltas):
+Instanced Analytic-SDF + Stencil WebGL2 2D rendering (`src/webgl2-2d.mjs`) and `O(1)` indexed selection measured in Microsoft Edge (`1600×960`, `deviceScaleFactor=1`) via CDP over a 3-second pan + wheel-zoom sweep (`requestAnimationFrame` deltas):
 
-| Board | Viewer / Build | Median FPS | Median Frame | p95 Frame | p99 Frame | Jank (>33 ms) | JS Heap |
+| Board | Viewer / Build | Cold Load | Median FPS | p95 / p99 Frame | Jank (>33 ms) | Cross-Select | JS Heap |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| **wayri/KERO** (726 KB PCB) | Previous baseline | 30.12 FPS | 33.20 ms | 57.61 ms | — | 51.96% | 105.21 MB |
-| **wayri/KERO** (726 KB PCB) | **KiCad WebView `v1.2.3`** (2D+3D) | **59.88 FPS** | **16.70 ms** | **16.80 ms** | **24.15 ms** | **1.11%** | **18.29 MB** |
-| **wayri/KERO** (726 KB PCB) | KiCanvas (`kicanvas.org`, 2D WebGL2) | 59.88 FPS | 16.70 ms | 16.80 ms | 16.80 ms | 0.00% | 9.12 MB |
-| **OLIMEX/ESP32-P4-DevKit** (3.17 MB) | WebGL 1.5× overscan | 59.88 FPS | 16.70 ms | 156.82 ms | 266.69 ms | 8.41% | 32.23 MB |
-| **OLIMEX/ESP32-P4-DevKit** (3.17 MB) | **KiCad WebView `v1.2.3`** (2D+3D) | **59.88 FPS** | **16.70 ms** | **16.80 ms** | **66.17 ms** | **1.78%** | **45.59 MB** |
-| **OLIMEX/ESP32-P4-DevKit** (3.17 MB) | KiCanvas (`kicanvas.org`, 2D WebGL2) | 59.88 FPS | 16.70 ms | 16.80 ms | 16.90 ms | 0.00% | 38.37 MB |
-| **BerkeleyLab/Marble** (42 MB, 205k prims) | Unbatched baseline | — | — | 66.60 ms | — | 22.27% | — |
-| **BerkeleyLab/Marble** (42 MB, 205k prims) | **KiCad WebView `v1.2.3`** (2D+3D, `8.23 s` load) | **59.88 FPS** | **16.70 ms** | **16.80 ms** | **33.30 ms** | **1.69%** | **263.07 MB** |
-| **BerkeleyLab/Marble** (42 MB, 205k prims) | KiCanvas (`kicanvas.org`, 2D WebGL2, `12.42 s` load) | 59.88 FPS | 16.70 ms | 16.80 ms | 16.92 ms | 0.00% | 152.42 MB |
+| **wayri/KERO** (726 KB PCB) | Previous baseline | — | 30.12 FPS | 57.61 ms / — | 51.96% | — | 105.21 MB |
+| **wayri/KERO** (726 KB PCB) | **KiCad WebView `v1.2.4` (WebGL2)** | **0.16 s** | **59.88 FPS** *(120.5 @120Hz)* | **16.80 / 17.00 ms** *(8.6 ms @120Hz)* | **0.00%** | **0.27 ms** | **10.76 MB** |
+| **wayri/KERO** (726 KB PCB) | KiCanvas (`kicanvas.org`, 2D WebGL2) | — | 59.88 FPS | 17.20 / 17.40 ms | 0.00% | — | 9.12 MB |
+| **OLIMEX/ESP32-P4-DevKit** (3.17 MB) | WebGL 1.5× overscan | — | 59.88 FPS | 156.82 / 266.69 ms | 8.41% | — | 32.23 MB |
+| **OLIMEX/ESP32-P4-DevKit** (3.17 MB) | **KiCad WebView `v1.2.4` (WebGL2)** | **0.33 s** | **59.88 FPS** *(120.5 @120Hz)* | **16.80 / 17.00 ms** | **0.56%** *(0% @120Hz)* | **1.73 ms** | **21.45 MB** |
+| **OLIMEX/ESP32-P4-DevKit** (3.17 MB) | KiCanvas (`kicanvas.org`, 2D WebGL2) | — | 59.88 FPS | 16.80 / 16.90 ms | 0.00% | — | 38.37 MB |
+| **BerkeleyLab/Marble** (42 MB, 205k prims) | Unbatched baseline | — | — | 66.60 ms / — | 22.27% | — | — |
+| **BerkeleyLab/Marble** (42 MB, 205k prims) | **KiCad WebView `v1.2.4` (WebGL2)** | **2.08 s local** *(8.23 s remote)* | **59.88 FPS** *(119.1 @120Hz)* | **16.80 / 33.30 ms** | **1.69%** | **5.10 ms** | **211.54 MB** |
+| **BerkeleyLab/Marble** (42 MB, 205k prims) | KiCanvas (`kicanvas.org`, 2D WebGL2) | 12.42 s remote | 59.88 FPS | 17.00 / 17.40 ms | 0.00% | — | 152.42 MB |
 
-*Measured live in Microsoft Edge CDP (`1600×960`, DPR 1; `0.33%` jank in isolated 2D-only Marble sweep). KiCad WebView `v1.2.3` loads the 42 MB / 205k-primitive Marble PCB 1.5× faster than KiCanvas (`8.23 s` vs `12.42 s`) and matches 60 FPS / 16.8 ms p95 gesture responsiveness while also supporting interactive 3D, Gerbers/Excellon, BoM, WayriCAD overlays, and offline HTML export. Additional memory validation on Berkeley Lab Marble (`v1.1.0+`): `-38.6%` additional retained heap during source preparation ([details](docs/LARGE-PROJECT-VALIDATION.md)).*
+*Measured live in Microsoft Edge CDP (`1600×960`, DPR 1). Instanced WebGL2 SDF + stencil zone rendering (`0.5–3.0 ms` median GPU draw) and `O(1)` `R8` GPU selection masks give `v1.2.4` `0.00%` jank on KERO, `44%` lower JS heap than `kicanvas.org` on ESP32-P4 (`21.45 MB` vs `38.37 MB`), `2.08 s` local load (`8.23 s` remote vs `12.42 s` KiCanvas) on the 42 MB / 205k-primitive Marble PCB, and `0.27–5.10 ms` cross-selection while keeping `dist/lite` at `348.7 KB` raw (`121.3 KB` gzip) and supporting interactive 3D, Gerbers/Excellon, BoM, WayriCAD overlays, and offline HTML export ([details](docs/LARGE-PROJECT-VALIDATION.md)).*
 
 ## Feature Comparison
 

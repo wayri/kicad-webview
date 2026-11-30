@@ -1,4 +1,3 @@
-import '../engine/legacy-kicad.js';
 /* Copyright (c) 2026 wayri. SPDX-License-Identifier: MPL-2.0 */
 import {ViewMemory} from './view-memory.mjs';
 import {createLoadingSurface,paintLoading} from './viewer-loading.mjs';
@@ -216,6 +215,13 @@ export class KiCadViewer extends EventTarget {
     // Reuse one bounded parse for geometry, connectivity and later 3D mounts.
     // Unnamed sources retain their existing inferred-path behavior.
     const sourceParser = viewerSourceParser;
+    if (!globalThis.KiCadLegacy && (
+      /^\s*EESchema Schematic File Version [24]\b/.test(source) ||
+      project?.files?.some(f => typeof f.source === 'string' && /^\s*EESchema Schematic File Version [24]\b/.test(f.source))
+    )) {
+      await awaitOperation(import('../engine/legacy-kicad.js'), operation.signal);
+      operation.check();
+    }
     const sourceKey = path;
     const sourceSnapshot = /\.kicad_(?:pcb|sch)$/i.test(path)
       ? sourceParser.prepareProject([{path, content: source}],{forConnectivity:true,compactCopper:true}) : null;
@@ -398,6 +404,9 @@ export class KiCadViewer extends EventTarget {
         renderer.addEventListener('kicad:select', event => { if (mounted()) this.handleSelection(event.detail, view); });
         renderer.addEventListener('measure', event => { if (mounted()) this.emit('measure', event.detail); });
       } else {
+        if (!globalThis.KiCadWebGL2 && typeof WebGL2RenderingContext === 'function') {
+          await import('./webgl2-2d.mjs').catch(() => null);
+        }
         renderer = globalThis.KiCadOwnedCanvas.mount(mount, { pcb: view === 'pcb', dark: this.theme === 'dark',
           loadFontDecoder: () => import('../engine/vendor/fzstd/fzstd.js').then(module=>module.default.decompress),
           onFontWarning: () => { if (mounted()) this.updateStatus(); },
@@ -550,8 +559,8 @@ export class KiCadViewer extends EventTarget {
     this.assertActive();
     if (!['light', 'dark'].includes(theme)) throw new TypeError('Theme must be light or dark.');
     this.theme = theme;
-    this.root.style.background = theme === 'dark' ? '#111a24' : '#f4f7fa';
-    this.root.style.color = theme === 'dark' ? '#e6e9ef' : '#252c38';
+    this.root.style.background = theme === 'dark' ? '#181a1d' : '#f4f5f7';
+    this.root.style.color = theme === 'dark' ? '#eaedf1' : '#1b222c';
     this.root.style.colorScheme = theme;
     if (this.view === '3d') this.renderer?.setTheme(theme === 'dark');
     else if (this.renderer) { this.renderer.dark = theme === 'dark'; this.renderer.draw(); }

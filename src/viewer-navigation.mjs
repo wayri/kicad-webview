@@ -35,7 +35,7 @@ export function createViewerNavigation(viewer,onError){
  const observer=Observer?new Observer(layout):null;
  const buttons=[];let row;
  for(const [i,[text,label,action]]of rows.entries()){if(i===0||i===3||i===7){row=doc.createElement('div');row.className='viewer-navigation-row';panel.append(row);}const button=doc.createElement('button');button.type='button';button.textContent=text;button.title=label;button.setAttribute('aria-label',label);button.onclick=()=>{try{apply(action);}catch(error){onError(error);}};buttons.push(button);row.append(button);}
- const toggle=doc.createElement('button');toggle.type='button';toggle.className='viewer-navigation-toggle';toggle.textContent='🧭 Nav';toggle.title='3D navigation controls (hover to expand)';toggle.setAttribute('aria-label','3D navigation controls');toggle.setAttribute('aria-expanded','false');
+ const toggle=doc.createElement('button');toggle.type='button';toggle.className='viewer-navigation-toggle';toggle.textContent='Nav';toggle.title='3D navigation controls (hover to expand)';toggle.setAttribute('aria-label','3D navigation controls');toggle.setAttribute('aria-expanded','false');
  const setExpanded=open=>{panel.setAttribute?.('data-expanded',open?'true':'false');toggle.setAttribute?.('aria-expanded',String(Boolean(open)));};
  toggle.onclick=()=>setExpanded(panel.getAttribute('data-expanded')!=='true');
  const onEnter=()=>setExpanded(true),onLeave=()=>setExpanded(false);
