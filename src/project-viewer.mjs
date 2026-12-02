@@ -9,8 +9,8 @@ import { isDrawingPath } from './source-types.mjs';
 
 const LIMIT = 100;
 const STYLE = `
-:host{display:block;height:100%;font:12px/1.45 system-ui;color:#f0f6fc;--project-bar:#090c10;--project-bg:#0d1117;--project-line:#232a36;--project-muted:#8b949e;--project-accent:#3b82f6;--project-active:#2563eb;--project-active-ink:#ffffff;--project-ink:#f0f6fc;color-scheme:dark}
-:host([data-theme=light]){color:#253445;--project-bar:#fff;--project-bg:#f4f7fa;--project-line:#dbe3eb;--project-muted:#657588;--project-accent:#176b83;--project-active:#e6f3f5;--project-ink:#253445;color-scheme:light}
+:host{display:block;height:100%;font:12px/1.45 system-ui;color:#eaedf1;--project-bar:#202327;--project-bg:#181a1d;--project-line:#363b42;--project-muted:#9da5b0;--project-accent:#79d7c0;--project-active:#283634;--project-active-ink:#eaedf1;--project-ink:#eaedf1;color-scheme:dark}
+:host([data-theme=light]){color:#1b222c;--project-bar:#ffffff;--project-bg:#f4f5f7;--project-line:#d4dae2;--project-muted:#5a6573;--project-accent:#2a7b68;--project-active:#e3f0ec;--project-active-ink:#163a31;--project-ink:#1b222c;color-scheme:light}
 *{box-sizing:border-box}[hidden]{display:none!important}
 select{color-scheme:dark}:host([data-theme=light]) select{color-scheme:light}select option{background:var(--project-bar);color:var(--project-ink)}button,input,select{font:inherit;color:inherit}button,select{border:1px solid var(--project-line);border-radius:6px;background:var(--project-bg);padding:6px 8px}button{cursor:pointer}button:hover{background:var(--project-active)}button:disabled{opacity:.45;cursor:default}button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:2px solid var(--project-accent);outline-offset:2px}
 .project-shell{display:flex;flex-direction:column;height:100%;min-height:0;background:var(--project-bg)}.project-toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px;border-bottom:1px solid var(--project-line);background:var(--project-bar)}.project-brand{font-weight:750;letter-spacing:.03em;margin-right:auto}.project-toolbar label{display:flex;align-items:center;gap:5px}.project-toolbar button[aria-pressed=true]{background:var(--project-active);color:var(--project-active-ink,var(--project-accent))}
@@ -53,10 +53,10 @@ export class AdvancedKiCadViewer extends EventTarget {
     this.toolbar.append(this.sheetButton,brand,this.navButton,this.paneSelect,this.layoutButton,linked,this.themeButton,this.shareButton,this.viewLinkInput);
     const body=make('div','project-body');this.nav=make('aside','project-nav');this.nav.setAttribute('aria-label','Project navigator');
     const tabs=make('div','project-tabs');tabs.setAttribute('role','tablist');tabs.setAttribute('aria-label','Project sections');this.tabButtons={};
-    for(const name of ['files','parts','nets','layers']){const node=this.button(name[0].toUpperCase()+name.slice(1),()=>this.setTab(name));node.setAttribute('role','tab');this.tabButtons[name]=node;tabs.append(node);}
+    for(const name of ['files','parts','nets','power','layers']){const node=this.button(name[0].toUpperCase()+name.slice(1),()=>this.setTab(name));node.setAttribute('role','tab');this.tabButtons[name]=node;tabs.append(node);}
     this.search=make('input','project-search');this.search.type='search';this.search.setAttribute('aria-label','Search project files');this.search.placeholder='Search files';this.search.oninput=()=>this.renderList();
     this.count=make('p','project-count');this.count.setAttribute('role','status');this.list=make('div','project-list');
-    const help=make('p','project-help','Read only. Part links use saved symbol UUIDs in the two loaded panes. Nets link between identical saved drawings; local names are not linked across sheets.');
+    const help=make('p','project-help','Read only. Part and net links cross-select between schematic and layout in the loaded project.');
     this.nav.append(tabs,this.search,this.count,this.list,help);
     this.panes=make('div','project-panes');this.panes.setAttribute('data-layout',layout);this.paneNodes=[];this.viewers=[];
     try {
@@ -87,16 +87,18 @@ export class AdvancedKiCadViewer extends EventTarget {
   openSheetBrowser(){this.assertActive();return this.sheetBrowser.open();}
   closeSheetBrowser(){this.assertActive();this.sheetBrowser.close();}
   setNavigatorOpen(open){this.assertActive();this.nav.hidden=!open;this.navButton.setAttribute('aria-expanded',String(Boolean(open)));}
-  setTab(tab){this.assertActive();if(!['files','parts','nets','layers'].includes(tab))throw new TypeError('Choose Files, Parts, Nets or Layers.');this.tab=tab;this.search.value='';this.search.placeholder='Search '+tab;this.search.setAttribute('aria-label','Search project '+tab);for(const [name,node]of Object.entries(this.tabButtons))node.setAttribute('aria-selected',String(name===tab));this.renderList();}
+  setTab(tab){this.assertActive();if(!['files','parts','nets','power','layers'].includes(tab))throw new TypeError('Choose Files, Parts, Nets, Power or Layers.');this.tab=tab;this.search.value='';this.search.placeholder='Search '+tab;this.search.setAttribute('aria-label','Search project '+tab);this.search.hidden=(tab==='power');for(const [name,node]of Object.entries(this.tabButtons))node.setAttribute('aria-selected',String(name===tab));this.renderList();}
   refresh(){if(this.disposed||!this.viewers.length)return;if(this.shareButton)this.shareButton.disabled=!this.projectReady;if(this.sheetButton)this.sheetButton.disabled=!this.projectReady;const project=this.viewers[0].project;const files=project?.files||this.source?.files;this.files=files?[...files]:this.viewers[0].path?[{path:this.viewers[0].path}]:[];this.renderList();}
   renderList(){
     if(!this.list||!this.viewers.length||this.disposed)return;this.clearLayerControls();const viewer=this.viewers[this.activePane],query=(this.search.value||'').trim().toLowerCase().slice(0,200);this.list.replaceChildren();
     if(isSheetBrowserCommand(query)){const command=this.button('Show sheet browser',()=>this.openSheetBrowser());command.disabled=!this.projectReady;this.list.append(command);this.count.textContent='Sheet browser command';return;}
     if(this.tab==='layers'){this.renderLayers(viewer,query);
+    }else if(this.tab==='power'){
+      this.renderPower(viewer);
     }else if(this.tab==='files'){
       const files=this.files.slice(0,256).filter(file=>file.path&&file.path.toLowerCase().includes(query));this.count.textContent=files.length+' files · opens in pane '+(this.activePane+1);
       const sheets=(viewer.getSheets?.()||[]).slice(0,256).filter(sheet=>[sheet.name,sheet.file].join(' ').toLowerCase().includes(query));
-      if(sheets.length){const heading=this.make('p','project-help','Child sheets · saved links');this.list.append(heading);for(const sheet of sheets){const node=this.button(sheet.name||sheet.file||'Child sheet',()=>this.openFile(sheet.path));node.append(this.make('small','',sheet.file||'Missing Sheetfile'));node.disabled=!sheet.path||!this.files.some(file=>file.path===sheet.path);node.title=node.disabled?'Referenced drawing is absent from the loaded project.':sheet.path;this.list.append(node);}this.list.append(this.make('p','project-help','All project files'));}
+      if(sheets.length){const heading=this.make('p','project-help','Child sheets · saved links');this.list.append(heading);sheets.forEach((sheet,idx)=>{const node=this.button(sheet.name||sheet.file||'Child sheet',()=>this.openFile(sheet.path,{instancePath:viewer.textInstancePath&&sheet.uuid?viewer.textInstancePath+'/'+sheet.uuid:undefined}));node.append(this.make('small','','p.'+(idx+2)+' · '+(sheet.file||'Missing Sheetfile')));node.disabled=!sheet.path||!this.files.some(file=>file.path===sheet.path);node.title=node.disabled?'Referenced drawing is absent from the loaded project.':sheet.path;this.list.append(node);});this.list.append(this.make('p','project-help','All project files'));}
       const folders=new Map([['',this.list]]);
       for(const file of [...files].sort((a,b)=>a.path.localeCompare(b.path))){const bits=file.path.split('/');let parent='',container=this.list;for(const bit of bits.slice(0,-1)){const key=parent?parent+'/'+bit:bit;if(!folders.has(key)){const details=this.make('details'),summary=this.make('summary','',bit),content=this.make('div');details.open=true;details.append(summary,content);container.append(details);folders.set(key,content);}container=folders.get(key);parent=key;}
         const node=this.button(bits.at(-1),()=>this.openFile(file.path));node.title=file.path;node.setAttribute('aria-label','Open '+file.path);node.setAttribute('aria-current',String(viewer.path===file.path));node.disabled=!isDrawingPath(file.path)||/\.zip$/i.test(file.path);container.append(node);
@@ -110,6 +112,47 @@ export class AdvancedKiCadViewer extends EventTarget {
     }
   }
   clearLayerControls(){for(const stop of this.layerControlStops)stop();this.layerControlStops=[];}
+  async renderPower(viewer){
+    const myTicket = (this.powerTicket = (this.powerTicket || 0) + 1);
+    this.count.textContent = 'Extracting project power tree…';
+    try {
+      const mod = await import('./power-tree.mjs');
+      if (this.disposed || this.tab !== 'power' || myTicket !== this.powerTicket) return;
+      const seen = new Set(), fileInputs = [];
+      for (const f of this.source?.memory ? this.source.files : []) {
+        if (f?.path && typeof f.source === 'string' && /\.(?:kicad_(?:sch|pcb)|schdoc|pcbdoc)$/i.test(f.path) && !seen.has(f.path)) {
+          seen.add(f.path); fileInputs.push({ path: f.path, content: f.source });
+        }
+      }
+      for (const v of this.viewers) {
+        if (v.path && typeof v.source === 'string' && !seen.has(v.path) && /\.(?:kicad_(?:sch|pcb)|schdoc|pcbdoc)$/i.test(v.path)) {
+          seen.add(v.path); fileInputs.push({ path: v.path, content: v.source });
+        }
+      }
+      const tree = mod.extractPowerTree({ files: fileInputs });
+      this.count.textContent = `${tree.summary.railCount} rails · ${tree.summary.converterCount} stages`;
+      this.list.replaceChildren();
+      const holder = this.make('div');
+      mod.renderPowerTreePanel(holder, tree, {
+        selectedNetName: viewer.getSelection?.()?.netName || null,
+        onSelectRail: railName => {
+          for (const v of this.viewers) {
+            const match = (v.getNets?.() || []).find(n => n.name === railName || n.name === '/' + railName || n.name.endsWith('/' + railName));
+            if (match) v.selectNet(match.id, { locate: false });
+          }
+        },
+        onSelectPart: ref => {
+          for (const v of this.viewers) {
+            const p = (v.getParts?.() || []).find(part => part.reference === ref);
+            if (p) v.selectPart(p.id, { locate: true });
+          }
+        },
+      });
+      this.list.append(holder);
+    } catch (err) {
+      if (!this.disposed && this.tab === 'power' && myTicket === this.powerTicket) this.count.textContent = 'Power tree unavailable: ' + err.message;
+    }
+  }
   renderLayers(viewer,query){
     const state=viewer.getLayerState(),layers=state.layers.filter(layer=>layer.toLowerCase().includes(query)),visible=new Set(state.visible);
     const button=(label,action)=>{const node=this.button(label,action);this.layerControlStops.push(()=>{node.onclick=null;});return node;};
@@ -145,7 +188,7 @@ export class AdvancedKiCadViewer extends EventTarget {
   async loadPaneFromProject(index,path,options={}){
     options={textVariables:this.viewers[0].textVariables,worksheetSource:this.viewers[0].worksheetSource,...options};
       const viewer=this.viewers[index],project=this.source;
-    if(project?.memory)return viewer.loadFiles(project.files,{projectSettings:project.settings,...options,file:path});
+    if(project?.memory)return viewer.loadFiles(project.files,{projectSettings:project.settings,altiumExperimental:Boolean(project.altiumExperimental),...options,file:path});
     if(project?.files)return viewer.load({files:project.files,entry:path,worksheet:project.worksheet},{...options,credentials:this.viewers[0].credentials});
     if(path===this.viewers[0].path)return viewer.loadSource(this.viewers[0].source,{...options,path});
     throw new Error('Choose a drawing from the loaded project.');
@@ -159,7 +202,34 @@ export class AdvancedKiCadViewer extends EventTarget {
   crossProbe(index,item){
     if(this.disposed||this.loading||this.restoring||!this.projectReady||this.linkGuard||!this.linkedSelection)return;
     const source=this.viewers[index],target=this.viewers[1-index];if(!source.source||!target.source)return;
-    this.linkGuard=true;try{const kind=linkSelection(source,target,item===null?null:source.getSelection?.()||item);if(kind)this.setStatus('Linked saved '+kind+' selection in pane '+(2-index)+' · cameras stay independent.');}finally{this.linkGuard=false;}
+    const sel=item===null?null:source.getSelection?.()||item;
+    this.linkGuard=true;
+    try{
+      const kind=linkSelection(source,target,sel,{crossDomainNets:true});
+      if(kind){this.setStatus('Linked saved '+kind+' selection in pane '+(2-index)+' · cameras stay independent.');return;}
+    }finally{this.linkGuard=false;}
+    // If selecting a subsheet component on PCB whose schematic sheet is not yet open in the schematic pane, switch automatically
+    if(sel&&source.kind==='pcb'&&target.kind==='schematic'&&this.source?.memory){
+      const ids=[sel.ownerUuid,sel.uuid,sel.id].filter(Boolean);
+      const pcbPart=(source.getParts?.()||[]).find(p=>ids.includes(p.uuid)&&p.schematicUuid);
+      if(pcbPart){
+        const sheetFile=(this.source.files||[]).find(f=>f.path!==target.path&&/\.kicad_sch$/i.test(f.path)&&typeof f.source==='string'&&f.source.includes('"'+pcbPart.schematicUuid+'"'));
+        if(sheetFile){
+          const instParts=pcbPart.schematicPath?pcbPart.schematicPath.split('/').filter(Boolean).slice(0,-1):[];
+          const instancePath=instParts.length?'/'+instParts.join('/'):undefined;
+          const prevActive=this.activePane;
+          this.loadPaneFromProject(1-index,sheetFile.path,{instancePath}).then(ok=>{
+            if(!ok||this.disposed)return;
+            if(this.activePane!==prevActive)this.setActivePane(prevActive);
+            this.linkGuard=true;
+            try{
+              const linked=linkSelection(source,target,sel,{crossDomainNets:true});
+              if(linked)this.setStatus('Opened '+sheetFile.path+' and linked '+linked+' selection in pane '+(2-index)+'.');
+            }finally{this.linkGuard=false;}
+          }).catch(()=>{});
+        }
+      }
+    }
   }
   getViewState(){this.assertActive();if(!this.projectReady)throw new Error('Load the project before creating a view link.');return captureViewState(this.viewers,{theme:this.theme,layout:this.layout,activePane:this.activePane,linkedSelection:this.linkedSelection});}
   async createViewLink(baseURL=this.doc.baseURI){const state=await this.getViewState();this.assertActive();return createViewLink(baseURL,state);}

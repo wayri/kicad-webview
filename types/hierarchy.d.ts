@@ -16,14 +16,18 @@ export interface HierarchyLoadOptions extends HierarchyBuildOptions {
  file?: string; ref?: string; baseURL?: string; credentials?: 'omit'|'same-origin'; signal?: AbortSignal;
 }
 export type HierarchyLoadInput = string|URL|{files: {path:string;url:string}[]; entry?:string}|ArrayLike<{path?:string;source?:string;bytes?:Uint8Array|ArrayBuffer;name?:string;size?:number;arrayBuffer?:()=>Promise<ArrayBuffer>}>|Uint8Array|ArrayBuffer;
-export interface HierarchySelection {id: string; path: string; file: string; name: string; uuid: string|null; instancePath?: string; status: 'ok';}
+export interface HierarchySelection {id: string; page?: number; path: string; file: string; name: string; uuid: string|null; instancePath?: string; status: 'ok';}
 export declare function buildProjectHierarchy(files: HierarchyFileInput[], options?: HierarchyBuildOptions): ProjectHierarchy;
 export declare function loadProjectHierarchy(input: HierarchyLoadInput, options?: HierarchyLoadOptions): Promise<ProjectHierarchy>;
 export declare function hierarchyToSVG(model: ProjectHierarchy, options?: {theme?:'light'|'dark'}): string;
 export interface ProjectTreeCamera {zoom:number; x:number; y:number;}
 export declare class ProjectTree extends EventTarget {
- constructor(target: string|HTMLElement, options?: {theme?:'light'|'dark'; onSelect?: (node: HierarchySelection)=>unknown|Promise<unknown>});
+ constructor(target: string|HTMLElement, options?: {theme?:'light'|'dark'; viewMode?:'tree'|'blocks'; onSelect?: (node: HierarchySelection)=>unknown|Promise<unknown>});
  readonly host: HTMLElement; readonly root: HTMLElement; readonly disposed: boolean;
+ setViewMode(mode: 'tree'|'blocks'): this;
+ toggleInstanceGroup(groupKey: string, force?: boolean): boolean;
+ foldToLevel(maxLevel: number|null): this;
+ unfoldAllLevels(): this;
  load(input: HierarchyLoadInput, options?: HierarchyLoadOptions): Promise<boolean>;
  loadFiles(files: Exclude<HierarchyLoadInput,string|URL|Uint8Array|ArrayBuffer|{files:unknown[];entry?:string}>, options?: HierarchyLoadOptions): Promise<boolean>;
  loadArchive(bytes: Uint8Array|ArrayBuffer, options?: HierarchyLoadOptions): Promise<boolean>;

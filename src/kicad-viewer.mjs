@@ -6,18 +6,16 @@ import {rotatedCamera3D} from './viewer-navigation.mjs';
 /* Public browser entry point; shared renderer sources remain authoritative. */
 import '../engine/design-diff.js';
 import '../engine/net-model.js';
-import '../engine/file-compatibility.js';
 import '../engine/worksheet.js';
 import '../engine/layer-colors.js';
 import '../engine/pcb-renderer.js';
-import '../engine/embedded-models.js';
 import '../engine/owned-canvas.js';
 import '../engine/touch-canvas.js';
 import { viewerOwners as owners } from './viewer-host.mjs';
 import { resolveSource, fetchAsset, fetchText } from './source-loader.mjs';
 import { readZip } from './archive/zip.mjs';
 import { normalizeFiles, localSource } from './manufacturing-input.mjs';
-import { isKiCadPath, isDrawingPath, isManufacturingPath, isWorksheetPath } from './source-types.mjs';
+import { isKiCadPath, isAltiumPath, isDrawingPath, isManufacturingPath, isWorksheetPath } from './source-types.mjs';
 import { detectManufacturing } from './manufacturing/index.mjs';
 import { createViewerChrome } from './viewer-chrome.mjs';
 import { buildInspectionModel, createInspector } from './inspector.mjs';
@@ -125,6 +123,12 @@ export class KiCadViewer extends EventTarget {
         if (!operation.current()) return false; operation.check();
         return this.showFileSet(files, { ...options, view }, operation);
       }
+      if (result.altiumFiles) {
+        return this.showFileSet(result.altiumFiles, { ...options, view, file: result.path, altiumExperimental: true, extraNotes: result.altiumWarnings }, operation);
+      }
+      if (result.altiumBytes) {
+        return this.showSource(result.altiumBytes, { path: result.path, view, project: preservedProject || result.project, credentials: options.credentials, textVariables: options.textVariables, instancePath: options.instancePath, worksheetSource: options.worksheetSource }, operation);
+      }
       if (result.files) return this.showManufacturing(result.files, { ...options, view, path: result.path, project: preservedProject || result.project }, operation);
       if (detectManufacturing(result.source, result.path)) return this.showManufacturing([{ source: result.source, path: result.path }], { ...options, view, path: result.path, project: preservedProject || result.project }, operation);
       return this.showSource(result.source, { path: result.path, view, project: preservedProject || result.project, credentials: options.credentials, textVariables: options.textVariables, instancePath:options.instancePath, worksheetSource:options.worksheetSource }, operation);
@@ -143,8 +147,23 @@ export class KiCadViewer extends EventTarget {
     });
   }
   async showFileSet(files, options={}, operation) {
+    let inputFiles = files;
+    let altiumFlag = Boolean(options.altiumExperimental || files.some(f => f?.altiumExperimental));
+    const altiumNotes = [...(options.extraNotes || [])];
+    if (files.some(f => isAltiumPath(f.path) && !f.altiumExperimental)) {
+      const { convertAltiumFileSet } = await awaitOperation(import('./altium-importer.mjs'), operation.signal);
+      operation.check();
+      const converted = convertAltiumFileSet(files);
+      inputFiles = converted.files;
+      altiumFlag = altiumFlag || converted.experimental;
+      altiumNotes.push(...converted.warnings);
+      if (options.file && isAltiumPath(options.file)) {
+        const mapped = converted.files.find(f => f.originalAltiumPath === options.file);
+        if (mapped) options = { ...options, file: mapped.path };
+      }
+    }
     const drawings=[],ignored=[],settings=[...(options.projectSettings||[])];
-    for(const file of files){
+    for(const file of inputFiles){
       if(/\.kicad_pro$/i.test(file.path)){
         const source=file.source??new TextDecoder('utf-8',{fatal:true}).decode(file.bytes);
         if(source.length>8*1024*1024)throw new Error('Project settings exceed the 8 MiB metadata limit.');
@@ -153,12 +172,15 @@ export class KiCadViewer extends EventTarget {
       if(!isDrawingPath(file.path)&&!file.path.toLowerCase().endsWith('.txt')){ignored.push(file.path);continue;}
       if(/\.kicad_pcb$/i.test(file.path)){drawings.push(file);continue;}
       const source=file.source??new TextDecoder('utf-8',{fatal:true}).decode(file.bytes);
-      if(isKiCadPath(file.path)||isWorksheetPath(file.path)||detectManufacturing(source,file.path))drawings.push({path:file.path,source});else ignored.push(file.path);
+      if(isKiCadPath(file.path)||isWorksheetPath(file.path)||detectManufacturing(source,file.path))drawings.push({path:file.path,source,...(file.altiumExperimental?{altiumExperimental:true,originalAltiumPath:file.originalAltiumPath}:{})});else ignored.push(file.path);
     }
-    if(!drawings.length)throw new Error('No supported KiCad, Gerber or Excellon drawings were found.');
+    if(!drawings.length)throw new Error('No supported KiCad, Altium, Gerber or Excellon drawings were found.');
     const entry=options.file?drawings.find(file=>file.path===options.file):drawings.find(file=>/\.kicad_pcb$/i.test(file.path))||drawings.find(file=>!isWorksheetPath(file.path))||drawings[0];
     if(!entry)throw new Error('The requested drawing is not in the file set.');
-    const project={files:drawings,entry:entry.path,memory:true,settings,textVariables:settings.length===1?settings[0].textVariables||{}:{},notes:ignored.length?['Ignored '+ignored.length+' unsupported bundle entries: '+ignored.slice(0,12).join(', ')]:[]};
+    const notes = [...altiumNotes];
+    if (altiumFlag) notes.unshift('Experimental Altium conversion: verify critical geometry and connectivity in native CAD.');
+    if (ignored.length) notes.push('Ignored '+ignored.length+' unsupported bundle entries: '+ignored.slice(0,12).join(', '));
+    const project={files:drawings,entry:entry.path,memory:true,altiumExperimental:altiumFlag,settings,textVariables:settings.length===1?settings[0].textVariables||{}:{},notes};
     if(settings.length>1)project.notes.push('Multiple project settings files supplied; text variables require an explicit textVariables option.');
     if (settings.length && isKiCadPath(entry.path)) {
       const {applySavedWorksheet} = await awaitOperation(import('./custom-worksheet.mjs'), operation.signal);
@@ -166,7 +188,7 @@ export class KiCadViewer extends EventTarget {
     }
     if(!isKiCadPath(entry.path)&&!isWorksheetPath(entry.path))return this.showManufacturing(drawings.filter(file=>isManufacturingPath(file.path)),{...options,path:entry.path,project},operation);
     const source=await localSource(entry,{signal:operation.signal});operation.check();
-    return this.showSource(source,{...options,path:entry.path,project},operation);
+    return this.showSource(source,{...options,path:entry.path,altiumExperimental:altiumFlag||Boolean(entry.altiumExperimental),project},operation);
   }
   async showManufacturing(files,{path=files[0]?.path||'Manufacturing layers',project=null,...options}={},operation) {
     this.assertActive();
@@ -186,8 +208,23 @@ export class KiCadViewer extends EventTarget {
     });
   }
 
-  async showSource(source, { path = '', view, project = null, credentials = 'omit', textVariables = project?.textVariables || {}, instancePath, worksheetSource } = {}, operation) {
+  async showSource(source, { path = '', view, project = null, credentials = 'omit', textVariables = project?.textVariables || {}, instancePath, worksheetSource, altiumExperimental = false } = {}, operation) {
     this.assertActive();
+    let altiumFlag = Boolean(altiumExperimental || project?.altiumExperimental);
+    let altiumWarnings = [];
+    if (isAltiumPath(path) || source instanceof Uint8Array || source instanceof ArrayBuffer) {
+      const { isAltiumSchematic, isAltiumBoard, convertSchDoc, convertPcbDoc } = await awaitOperation(import('./altium-importer.mjs'), operation.signal);
+      operation.check();
+      if (isAltiumSchematic(path)) {
+        const res = convertSchDoc(source, path);
+        source = res.content; path = res.path; altiumFlag = true; altiumWarnings = res.warnings || [];
+      } else if (isAltiumBoard(path) || source instanceof Uint8Array || source instanceof ArrayBuffer) {
+        const res = convertPcbDoc(source, path || 'board.PcbDoc');
+        source = res.content; path = res.path; altiumFlag = true; altiumWarnings = res.warnings || [];
+      } else {
+        throw new TypeError('Supply a .SchDoc or .PcbDoc file, or pass a .PrjPcb bundle to loadFiles.');
+      }
+    }
     if (typeof source === 'string' && detectManufacturing(source,path)) return this.showManufacturing([{source,path}],{path,view,project,credentials},operation);
     const standaloneWorksheet = isWorksheetPath(path);
     const originalSource = source;
@@ -230,6 +267,14 @@ export class KiCadViewer extends EventTarget {
     const kind = ast[0] === 'kicad_pcb' ? 'pcb' : ast[0] === 'kicad_sch' ? 'schematic' : null;
     if (!kind) throw new TypeError('Expected a .kicad_sch or .kicad_pcb design.');
     view ||= kind; this.validateView(view, kind);
+    if (!globalThis.KiCadFileCompatibility) {
+      await awaitOperation(import('../engine/file-compatibility.js'), operation.signal);
+      operation.check();
+    }
+    if (!this.inspector.hasExtras()) {
+      await awaitOperation(this.inspector.ensureExtras(), operation.signal);
+      operation.check();
+    }
     const loadedSheets=kind==='schematic'&&project?.memory ? project.files.filter(file=>/\.kicad_sch$/i.test(file.path)).map(file=>({path:file.path,content:file.source,...(file.path===path?{ast}:{})})) : [{path,ast}];
     const textContext=kind==='schematic' ? globalThis.KiCadFileCompatibility.textContext(loadedSheets,path,{instancePath,parse:source=>sourceParser.parseMetadata(source)}) : {};
     if (kind === 'schematic') {
@@ -250,6 +295,13 @@ export class KiCadViewer extends EventTarget {
         }
       }
     }
+    if (altiumFlag && !project?.altiumExperimental) {
+      design.warnings.unshift('Experimental Altium conversion: verify critical geometry and connectivity in native CAD.', ...altiumWarnings);
+    }
+    if (!globalThis.KiCadEmbeddedModels && (design.embeddedFonts?.length || inheritedFonts?.length)) {
+      await awaitOperation(import('../engine/embedded-models.js'), operation.signal);
+      operation.check();
+    }
     let connectivity = { nets: [], warnings: [] };
     try { if(!standaloneWorksheet) connectivity = viewerNetModel.build([{ path: path || ('drawing.kicad_' + (kind === 'pcb' ? 'pcb' : 'sch')), content: source }], new Map([[path || ('drawing.kicad_' + (kind === 'pcb' ? 'pcb' : 'sch')), design]]), sourceSnapshot); }
     catch (error) { connectivity.warnings.push('Net selection unavailable: ' + error.message); }
@@ -260,7 +312,7 @@ export class KiCadViewer extends EventTarget {
       const property = name => String(atom(form.find(item => Array.isArray(item) && atom(item[0]) === 'property' && String(atom(item[1])).replaceAll(' ', '').toLowerCase() === name.toLowerCase())?.[2]) || '').slice(0, 1000);
       return { uuid: String(atom(form.find(item => Array.isArray(item) && atom(item[0]) === 'uuid')?.[1]) || '').slice(0, 1000), name: property('Sheetname'), file: property('Sheetfile') };
     }) : [];
-    return this.mountView(view, { source:originalSource, path, kind, design, project, credentials, sheetLinks, inspectionModel, inheritedFonts, sourceSnapshot, sourceKey, sourceParser, textVariables, worksheetSource:explicitWorksheet, textInstancePath:instancePath }, operation);
+    return this.mountView(view, { source:originalSource instanceof Uint8Array || originalSource instanceof ArrayBuffer ? source : originalSource, path, kind, design, project, credentials, sheetLinks, inspectionModel, inheritedFonts, sourceSnapshot, sourceKey, sourceParser, textVariables, worksheetSource:explicitWorksheet, textInstancePath:instancePath, altiumExperimental: altiumFlag }, operation);
   }
 
   /** Display imported scalar results; the viewer never runs an engineering solver. */
@@ -336,7 +388,19 @@ export class KiCadViewer extends EventTarget {
     this.renderer?.setPartHover?.(uuids.slice(0,50).flatMap(uuid=>this.inspector.partGeometry(uuid)));
   }
   getNets() { this.assertActive(); return this.inspector.getNets(); }
+  getBuses() { this.assertActive(); return this.inspector.getBuses(); }
   selectNet(id, options) { this.assertActive(); return this.inspector.selectNet(id, options); }
+  selectBus(id) { this.assertActive(); return this.inspector.selectBus(id); }
+  selectDifferentialPair(id, options) { this.assertActive(); return this.inspector.selectDifferentialPair(id, options); }
+  async getPowerTree() {
+    this.assertActive();
+    if (!this.source) throw new Error('Load a design first.');
+    const { extractPowerTree } = await import('./power-tree.mjs');
+    const files = this.project?.memory
+      ? this.project.files.filter(f => /\.(?:kicad_(?:sch|pcb)|schdoc|pcbdoc)$/i.test(f.path) && typeof f.source === 'string').map(f => ({ path: f.path, content: f.source }))
+      : [{ path: this.path || ('drawing.kicad_' + (this.kind === 'pcb' ? 'pcb' : 'sch')), content: this.source }];
+    return extractPowerTree({ files });
+  }
   handleSelection(detail, view = this.view) {
     if (this.disposed) return;
     this.inspector.select(detail.item);
@@ -413,10 +477,19 @@ export class KiCadViewer extends EventTarget {
         });
         renderer.setDocument(state.design, state.path, state.inheritedFonts);
         renderer.partHoverEnabled=Boolean(this.partHoverListeners?.size);
+        renderer.copperHoverEnabled=(view==='pcb');
         renderer.addEventListener('kicad:parthover', event => {
           if(!mounted())return;
           const uuid=this.inspector.partIdentity(event.detail);
           for(const listener of this.partHoverListeners || [])listener(uuid);
+        });
+        renderer.addEventListener('kicad:copperhover', event => {
+          if(!mounted())return;
+          const detail=event.detail;
+          if(!detail?.primitive){this.chrome.hideNetBubble?.();return;}
+          const info=this.inspector.hoverCopperInfo?.(detail.primitive);
+          if(info)this.chrome.showNetBubble?.({...info,x:detail.x,y:detail.y,width:detail.width,height:detail.height});
+          else this.chrome.hideNetBubble?.();
         });
         renderer.addEventListener('kicad:select', event => { if (mounted()) this.handleSelection(event.detail, view); });
       }
@@ -544,6 +617,46 @@ export class KiCadViewer extends EventTarget {
     this.assertActive();
     if (this.view === '3d') this.renderer?.fit();
     else { this.renderer?.zoom_to_board(); this.renderer?.draw(); }
+  }
+
+  zoomBy(factor) {
+    this.assertActive();
+    if (!Number.isFinite(factor) || factor <= 0) throw new TypeError('Zoom factor must be positive.');
+    if (!this.renderer) return false;
+    if (this.view === '3d') { this.renderer.zoom?.(factor); return true; }
+    const cam = this.renderer.viewport?.camera;
+    if (!cam) return false;
+    cam.zoom = Math.max(.001, Math.min(10000, cam.zoom * factor));
+    this.renderer.draw?.(); this.reportCamera();
+    return true;
+  }
+
+  rotateView(direction = 'clockwise') {
+    this.assertActive();
+    if (!['clockwise', 'counterclockwise', 'left', 'right', 'up', 'down'].includes(direction)) throw new TypeError('Choose clockwise or counterclockwise rotation.');
+    if (!this.renderer) return false;
+    if (this.view === '3d') { this.rotate3D(direction, 90); return true; }
+    const cam = this.renderer.viewport?.camera;
+    if (!cam || cam.quarterTurns === undefined) return false;
+    cam.quarterTurns = ((cam.quarterTurns || 0) + (direction === 'counterclockwise' || direction === 'left' ? 3 : 1)) % 4;
+    this.renderer.draw?.(); this.reportCamera();
+    return true;
+  }
+
+  flipView() {
+    this.assertActive();
+    if (!this.renderer || this.kind !== 'pcb') return false;
+    if (this.view === '3d') {
+      const state = this.getCamera3D();
+      const fromTop = !state || state.position[2] >= state.target[2];
+      this.setCamera3D(fromTop ? 'bottom' : 'top');
+      return true;
+    }
+    const cam = this.renderer.viewport?.camera;
+    if (!cam) return false;
+    cam.flipped = !cam.flipped;
+    this.renderer.draw?.(); this.updateControls(); this.reportCamera();
+    return cam.flipped;
   }
 
   fitPage() {

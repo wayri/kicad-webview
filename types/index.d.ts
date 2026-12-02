@@ -85,6 +85,11 @@ export declare class KiCadViewer extends EventTarget {
   getSelection(): ViewSelection | null; getSelectionPosition(): {x:number;y:number;layer:string|null}|null; selectObject(id: string, options?: {locate?: boolean; pinNumber?: string | number}): boolean;
   selectClass(type: "net" | "component", name: string): boolean;
   getNets(): SavedNet[]; selectNet(idOrUniqueName: string, options?: { locate?: boolean }): boolean;
+  selectDifferentialPair(netName?: string, options?: { locate?: boolean }): boolean;
+  getBuses(): { id: string; spec: string; prefix?: string | null; members: string[]; wireCount: number }[];
+  selectBus(specOrId: string, options?: { locate?: boolean }): boolean;
+  getPowerTree(): Promise<unknown>;
+  zoomBy(factor: number): boolean; rotateView(degrees?: number): boolean; flipView(): boolean;
   getSheets(): SheetLink[]; clearSelection(): void; setInspectorOpen(open: boolean): void;
   setView(view: DrawingView, options?: {signal?: AbortSignal}): Promise<boolean>; fit(): void; fitPage(): boolean;
   /** Optional studio presets: photoreal-fast omits screen-space effects; presentation adds GPU-intensive effects. Returns actual quality after fallback. */
@@ -171,7 +176,7 @@ export interface LinkedViewGroup extends EventTarget {
  addEventListener(type: string, listener: EventListenerOrEventListenerObject | null, options?: boolean | AddEventListenerOptions): void;
 }
 export interface ViewSelection { kind: string; uuid?: string; ownerUuid?: string; id?: string; netName?: string; pinNumber?: string | number; }
-export declare function linkViewers(viewers: KiCadViewer[], options?: {enabled?: boolean}): LinkedViewGroup;
+export declare function linkViewers(viewers: KiCadViewer[], options?: {enabled?: boolean; crossDomainNets?: boolean}): LinkedViewGroup;
 export interface SavedView {
   path: string; sha256: string; view: 'pcb' | 'schematic' | '3d';
   camera?: Camera2D; camera3D?: Camera3D; layers?: string[]; selection?: ViewSelection | null;

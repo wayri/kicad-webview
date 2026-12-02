@@ -97,9 +97,11 @@ export function buildInspectionModel(ast, { kind: documentKind, path = '', desig
       if (records >= MAX_RECORDS) break;
       const uuid = identity(node), fields = savedFields(node), primitives = members(uuid), at = point(node);
       const allProperties = children(node, 'property'), basic = name => text(value(allProperties.find(item => value(item[1]) === name)?.[2]));
+      const rawSchPath = documentKind === 'pcb' ? text(field(node, 'path')) : '';
       const part = add({ id: `${path}#${uuid || 'part-' + index}`, uuid, type: 'part', reference: basic('Reference') || legacy(node, 'reference'),
         value: basic('Value') || legacy(node, 'value'), footprint: documentKind === 'pcb' ? text(value(node[1])) : basic('Footprint'),
-        schematicUuid: documentKind === 'pcb' ? text(field(node, 'path')).split('/').filter(Boolean).at(-1) || '' : '',
+        schematicUuid: documentKind === 'pcb' ? rawSchPath.split('/').filter(Boolean).at(-1) || '' : '',
+        schematicPath: rawSchPath,
         symbol: documentKind === 'schematic' ? text(field(node, 'lib_id')) : '', layer: text(field(node, 'layer')), position: at,
         rotation: numeric(child(node, 'at')?.[3]), fields, primitives, pads: [], layers: unique(primitives.map(p => p.layer)), path });
       const savedComponentClasses = savedClasses(node, documentKind);
@@ -178,11 +180,18 @@ export function buildInspectionModel(ast, { kind: documentKind, path = '', desig
   const allowed = new Set((design?.primitives || []).slice(0, MAX_PRIMITIVES));
   const groups = connectivity ? connectivity.nets.slice(0, MAX_RECORDS).map(net => ({ ...net, name: net.displayName || net.name, type: 'net', net: net.displayName || net.name,
     primitives: net.primitives.filter(p => allowed.has(p) && !ambiguous.has(p.uuid)), layers: unique(net.primitives.map(p => p.layer)), fields: [], path })) : [...nets.values()].map((net, i) => ({ ...net, id: path + '#net-' + i, type: 'net', net: net.name, layers: unique(net.primitives.map(p => p.layer)), fields: [], path }));
-  const byPrimitiveNet = new Map(), bySchematicUuid = new Map(), netById = new Map(), netsByName = new Map();
-  for (const part of parts) if (part.schematicUuid) {
-    let arr = bySchematicUuid.get(part.schematicUuid);
-    if (!arr) { arr = []; bySchematicUuid.set(part.schematicUuid, arr); }
-    arr.push(part);
+  const byPrimitiveNet = new Map(), bySchematicUuid = new Map(), bySchematicPath = new Map(), netById = new Map(), netsByName = new Map();
+  for (const part of parts) {
+    if (part.schematicUuid) {
+      let arr = bySchematicUuid.get(part.schematicUuid);
+      if (!arr) { arr = []; bySchematicUuid.set(part.schematicUuid, arr); }
+      arr.push(part);
+    }
+    if (part.schematicPath) {
+      let arr = bySchematicPath.get(part.schematicPath);
+      if (!arr) { arr = []; bySchematicPath.set(part.schematicPath, arr); }
+      arr.push(part);
+    }
   }
   for (const group of groups) {
     if (group.id) netById.set(group.id, group);
@@ -194,7 +203,7 @@ export function buildInspectionModel(ast, { kind: documentKind, path = '', desig
     for (const primitive of group.primitives) byPrimitiveNet.set(primitive, byPrimitiveNet.has(primitive) && byPrimitiveNet.get(primitive) !== group ? null : group);
   }
   const netFor = record => { const found = new Set((record?.primitives || []).map(p => byPrimitiveNet.get(p)).filter(Boolean)); return found.size === 1 ? [...found][0] : null; };
-  return { parts, warnings, nets: groups, netFor, resolve, find: id => byId.get(id) || byUuid.get(id) || null, findBySchematicUuid: id => bySchematicUuid.get(id) || [], findNet: id => netById.get(id) || ((netsByName.get(id)?.length === 1) ? netsByName.get(id)[0] : null), netsNamed: name => netsByName.get(name) || [] };
+  return { ast, design, kind: documentKind, parts, warnings, nets: groups, netFor, netForPrimitive: p => byPrimitiveNet.get(p) || null, resolve, find: id => byId.get(id) || byUuid.get(id) || null, findBySchematicUuid: id => bySchematicUuid.get(id) || [], findBySchematicPath: p => bySchematicPath.get(p) || [], findNet: id => netById.get(id) || ((netsByName.get(id)?.length === 1) ? netsByName.get(id)[0] : null), netsNamed: name => netsByName.get(name) || [] };
 }
 
 const numberText = n => Number.isFinite(n) ? String(Math.round(n * 1e6) / 1e6) : '';
@@ -243,8 +252,7 @@ const STYLE = `
 .viewer-inspector{position:absolute;z-index:9;top:58px;right:10px;bottom:10px;width:clamp(240px,28cqw,340px);max-width:calc(100% - 20px);display:flex;flex-direction:column;overflow:hidden;border:1px solid var(--viewer-border);border-radius:10px;background:var(--viewer-bar);color:var(--viewer-ink);box-shadow:var(--viewer-shadow);font:1em/1.45 system-ui}
 .viewer-inspector[hidden]{display:none!important}.inspector-heading{display:flex;align-items:center;gap:6px;padding:12px 12px 10px;border-bottom:1px solid var(--viewer-border)}.inspector-heading>span{min-width:0;flex:1}.inspector-heading small{display:block;color:var(--viewer-muted);font:700 .75em/1.4 system-ui;letter-spacing:.1em}.inspector-heading strong{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:1.16em}.viewer-inspector button{border:1px solid transparent;border-radius:5px;background:transparent;color:var(--viewer-muted);font:600 .92em system-ui;padding:5px 7px;cursor:pointer}.viewer-inspector button:hover{background:var(--viewer-hover);color:var(--viewer-ink)}.viewer-inspector button:disabled{opacity:.4;cursor:default}.viewer-inspector button:focus-visible,.viewer-inspector input:focus-visible{outline:2px solid var(--viewer-accent);outline-offset:2px}
 .inspector-tabs{display:flex;gap:3px;padding:4px 8px;background:var(--viewer-raised,var(--viewer-bg));border-bottom:1px solid var(--viewer-border)}.inspector-tabs button{flex:1;min-height:2.35em;border-radius:6px}.inspector-tabs button[aria-selected=true]{background:var(--viewer-active);color:var(--viewer-active-ink,var(--viewer-accent));border-color:color-mix(in srgb,var(--viewer-accent) 48%,var(--viewer-border))}.inspector-body{overflow:auto;flex:1;min-height:0;padding:12px}.inspector-body[hidden]{display:none}.inspector-fields{display:grid;grid-template-columns:minmax(65px,auto) minmax(0,1fr);gap:7px 14px;margin:0}.inspector-fields dt{color:var(--viewer-muted);font-size:.84em}.inspector-fields dd{margin:0;overflow-wrap:anywhere;font-size:.92em;font-variant-numeric:tabular-nums;white-space:pre-wrap}.inspector-section{margin:16px 0 8px;color:var(--viewer-muted);font-size:.75em;letter-spacing:.07em;text-transform:uppercase}.inspector-help{margin:0 0 10px;color:var(--viewer-muted);font-size:.92em;line-height:1.6}.inspector-search{width:100%;margin:0 0 10px;padding:8px 9px;border:1px solid var(--viewer-border);border-radius:7px;background:var(--viewer-bg);color:var(--viewer-ink);font:1em system-ui}.inspector-results{display:flex;flex-direction:column;gap:3px}.inspector-results button{display:block;width:100%;text-align:left;border:1px solid var(--viewer-border);padding:8px}.inspector-results button strong{color:var(--viewer-ink);font-size:1em}.inspector-results button small{display:block;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:.84em/1.4 system-ui}.inspector-pad-list{display:flex;flex-wrap:wrap;gap:4px}.inspector-pad-list button{border-color:var(--viewer-border);font-variant-numeric:tabular-nums}.inspector-layers{display:flex;flex-direction:column;gap:5px}.inspector-layers label{display:flex;align-items:center;gap:6px;font:.92em system-ui}.inspector-layers input{accent-color:var(--viewer-accent)}.inspector-footer{border-top:1px solid var(--viewer-border);padding:7px 12px;color:var(--viewer-muted);font-size:.75em;letter-spacing:.02em}
-@container (max-width:580px){.viewer-inspector{width:min(340px,calc(100% - 20px));max-height:calc(100% - 68px);bottom:10px;top:auto}.inspector-body{max-height:52vh}.inspector-heading{padding:10px 12px}.inspector-fields{gap:6px 10px}}
-@container (max-width:580px){.viewer-inspector{top:auto;bottom:8px;right:8px;width:calc(100% - 16px);max-width:none;max-height:min(65%,calc(100% - var(--viewer-toolbar-height,96px) - 16px));overflow:auto;overscroll-behavior:contain}.inspector-body{flex:1 0 120px;min-height:120px;max-height:none;overscroll-behavior:contain}.inspector-search{font-size:16px;min-height:44px}.viewer-inspector button{min-height:40px}.inspector-heading{flex-shrink:0}.inspector-tabs,.inspector-footer{flex-shrink:0}.inspector-footer label{display:flex;align-items:center;gap:7px;min-height:36px}.inspector-footer input{width:18px;height:18px}.inspector-fields{grid-template-columns:minmax(65px,auto) minmax(0,1fr)}}
+@container (max-width:580px){.viewer-inspector{top:auto;bottom:8px;right:8px;width:calc(100% - 16px);max-width:none;max-height:min(65%,calc(100% - var(--viewer-toolbar-height,96px) - 16px));overflow:auto;overscroll-behavior:contain}.inspector-body{flex:1 0 120px;min-height:120px;max-height:none;overscroll-behavior:contain}.inspector-search{font-size:16px;min-height:44px}.viewer-inspector button{min-height:40px}.inspector-heading{padding:10px 12px;flex-shrink:0}.inspector-tabs,.inspector-footer{flex-shrink:0}.inspector-footer label{display:flex;align-items:center;gap:7px;min-height:36px}.inspector-footer input{width:18px;height:18px}.inspector-fields{gap:6px 10px;grid-template-columns:minmax(65px,auto) minmax(0,1fr)}}
 @media(pointer:coarse){.viewer-inspector button{min-height:44px}.inspector-layers label{min-height:44px}.inspector-layers input{width:20px;height:20px}.inspector-footer label{min-height:40px}}
 `;
 
@@ -258,22 +266,63 @@ export function createInspector(viewer) {
   closeButton.textContent = '×'; heading.append(identity, clearButton, closeButton);
   const tabs = make('div', 'inspector-tabs'); tabs.setAttribute('role', 'tablist'); tabs.setAttribute('aria-label', 'Inspection sections');
   const propertiesTab = button('Properties', () => setTab('properties')), partsTab = button('Parts', () => setTab('parts'));
-  propertiesTab.setAttribute('role', 'tab'); partsTab.setAttribute('role', 'tab'); const netsTab = button('Nets', () => setTab('nets')); netsTab.setAttribute('role', 'tab'); tabs.append(propertiesTab, partsTab, netsTab);
+  propertiesTab.setAttribute('role', 'tab'); partsTab.setAttribute('role', 'tab'); const netsTab = button('Nets', () => setTab('nets')); netsTab.setAttribute('role', 'tab');
+  const powerTab = button('Power', () => setTab('power')); powerTab.setAttribute('role', 'tab');
+  tabs.append(propertiesTab, partsTab, netsTab, powerTab);
   const properties = make('section', 'inspector-body'), partsPanel = make('section', 'inspector-body');
   const search = make('input', 'inspector-search'); search.type = 'search'; search.placeholder = 'Find reference, value, footprint or class'; search.setAttribute('aria-label', 'Find a part');
   const resultCount = make('p', 'inspector-help'), results = make('div', 'inspector-results'); resultCount.setAttribute('role', 'status'); partsPanel.append(search, resultCount, results);
   const netsPanel = make('section', 'inspector-body'), netSearch = make('input', 'inspector-search'), netCount = make('p', 'inspector-help'), netResults = make('div', 'inspector-results');
   netSearch.type = 'search'; netSearch.placeholder = 'Find net name'; netSearch.setAttribute('aria-label', 'Find a net'); netsPanel.append(netSearch, netCount, netResults);
+  const powerPanel = make('section', 'inspector-body');
   const footer = make('footer', 'inspector-footer'), labels = make('label'), labelToggle = make('input'); labelToggle.type = 'checkbox'; labelToggle.setAttribute('aria-label', 'Show saved PCB pad and net labels');
   labelToggle.disabled = true;
   labels.title = 'Saved PCB net and pad names appear at close zoom.'; labels.append(labelToggle, make('span', '', 'Pad / net labels at close zoom'));
-  const netLabel = make('label'), netToggle = make('input'); netToggle.type = 'checkbox'; netToggle.checked = true; netToggle.setAttribute('aria-label', 'Highlight entire net on selection'); netLabel.append(netToggle, make('span', '', 'Highlight entire net'));
+  const netLabel = make('label'), netToggle = make('input'); netToggle.type = 'checkbox'; netToggle.checked = true; netToggle.setAttribute('aria-label', 'Highlight entire net'); netLabel.append(netToggle, make('span', '', 'Highlight entire net'));
   const autoLabel=make('label'),autoInspect=make('input');autoInspect.type='checkbox';autoInspect.checked=viewer.inspectOnSelect!==false;autoInspect.setAttribute('aria-label','Open properties on selection');autoInspect.onchange=()=>viewer.setInspectOnSelect(autoInspect.checked);autoLabel.append(autoInspect,make('span','','Open properties on selection'));
-  footer.append(autoLabel, netLabel, labels, make('div', '', 'READ ONLY · Saved source properties')); panel.append(heading, tabs, properties, partsPanel, netsPanel, footer);
+  footer.append(autoLabel, netLabel, labels, make('div', '', 'READ ONLY · Saved source properties')); panel.append(heading, tabs, properties, partsPanel, netsPanel, powerPanel, footer);
   let model = buildInspectionModel(null, {}), selected = null, activeTab = 'properties', open = false, labelsEnabled = false, layerSignature = '', layerRecords = [];
+  let extrasModule = null, busIndex = null, cachedPowerTree = null, powerTicket = 0;
   const sizing = createPanelSizing(viewer, panel);
+  function ensureExtras() {
+    if (extrasModule) return Promise.resolve(extrasModule);
+    return import('./inspector-extras.mjs').then(mod => {
+      extrasModule = mod;
+      if (model?.kind === 'schematic' && model.ast) busIndex = mod.buildSchematicBusIndex(model.ast, model.design, model.nets);
+      return mod;
+    }).catch(() => null);
+  }
+  async function renderPowerPanel() {
+    const myTicket = ++powerTicket;
+    powerPanel.replaceChildren(make('p', 'inspector-help', 'Extracting power tree…'));
+    try {
+      const mod = await import('./power-tree.mjs');
+      if (viewer.disposed || myTicket !== powerTicket) return;
+      if (!cachedPowerTree) {
+        const files = viewer.project?.memory
+          ? viewer.project.files.filter(f => /\.(?:kicad_(?:sch|pcb)|schdoc|pcbdoc)$/i.test(f.path) && typeof f.source === 'string').map(f => ({ path: f.path, content: f.source }))
+          : (typeof viewer.source === 'string' && viewer.source ? [{ path: viewer.path || ('drawing.kicad_' + (viewer.kind === 'pcb' ? 'pcb' : 'sch')), content: viewer.source }] : []);
+        cachedPowerTree = mod.extractPowerTree({ files });
+      }
+      powerPanel.replaceChildren();
+      const activeNetName = selected?.type === 'net' ? selected.name : model.netFor(selected)?.name || selected?.net || null;
+      mod.renderPowerTreePanel(powerPanel, cachedPowerTree, {
+        selectedNetName: activeNetName,
+        onSelectRail: railName => {
+          const match = model.findNet?.(railName) || model.nets.find(n => n.name === railName || n.name === '/' + railName || n.name.endsWith('/' + railName));
+          if (match) selectNet(match.id, { locate: true });
+        },
+        onSelectPart: ref => {
+          const part = model.parts.find(p => p.reference === ref && p.uuid && model.find(p.uuid) === p);
+          if (part) selectRecord(part, true);
+        },
+      });
+    } catch (err) {
+      if (!viewer.disposed && myTicket === powerTicket) powerPanel.replaceChildren(make('p', 'inspector-help', 'Power tree unavailable: ' + err.message));
+    }
+  }
   function toggle(enabled = !open) { open = Boolean(enabled); panel.hidden = !open; sizing.sync(); viewer.inspectorButton?.setAttribute('aria-expanded', String(open)); viewer.emit?.('panelchange', sizing.getState()); }
-  function setTab(name) { activeTab = name; properties.hidden = name !== 'properties'; partsPanel.hidden = name !== 'parts'; netsPanel.hidden = name !== 'nets'; netsTab.setAttribute('aria-selected', String(name === 'nets')); propertiesTab.setAttribute('aria-selected', String(name === 'properties')); partsTab.setAttribute('aria-selected', String(name === 'parts')); }
+  function setTab(name) { activeTab = name; properties.hidden = name !== 'properties'; partsPanel.hidden = name !== 'parts'; netsPanel.hidden = name !== 'nets'; powerPanel.hidden = name !== 'power'; netsTab.setAttribute('aria-selected', String(name === 'nets')); propertiesTab.setAttribute('aria-selected', String(name === 'properties')); partsTab.setAttribute('aria-selected', String(name === 'parts')); powerTab.setAttribute('aria-selected', String(name === 'power')); if (name === 'power') renderPowerPanel(); }
   function section(name) { properties.append(make('h3', 'inspector-section', name)); }
   function renderFields(fields) { const list = make('dl', 'inspector-fields'); for (const row of fields.slice(0, 128)) list.append(make('dt', '', row.name), make('dd', '', row.value)); properties.append(list); }
   function renderProperties() {
@@ -287,16 +336,19 @@ export function createInspector(viewer) {
   function renderPropertyContents() {
     api.layerSection = null; layerSignature = ''; layerRecords = [];
     properties.replaceChildren(); clearButton.disabled = !selected;
-    title.textContent = selected ? selected.type === 'pad' || selected.type === 'pin' ? `${selected.part?.reference || ''} ${selected.type} ${selected.number}`.trim() : selected.reference || selected.part?.reference || selected.operation || selected.type : 'Properties';
+    title.textContent = selected ? selected.type === 'pad' || selected.type === 'pin' ? `${selected.part?.reference || ''} ${selected.type} ${selected.number}`.trim() : selected.type === 'diffpair' ? `Diff Pair · ${selected.positive.name} / ${selected.negative.name}` : selected.type === 'bus' ? `Bus · ${selected.name}` : selected.reference || selected.part?.reference || selected.operation || selected.type : 'Properties';
     if (!selected) { properties.append(make('p', 'inspector-help', 'Select an object in the drawing to inspect its saved properties, or use Parts to find a component.')); return; }
+    if (extrasModule?.renderExtraSelection(selected, { properties, make, section, button, selectNet, refreshLayers })) return;
     const selectedNet = model.netFor(selected);
     if (selectedNet && !selected.net) selected = { ...selected, net: selectedNet.name };
     title.textContent = selected.type === 'net' ? 'Net · ' + selected.name : ['segment', 'arc', 'via', 'zone'].includes(selected.type) ? (selected.type === 'segment' ? 'Track' : selected.type) + (selected.net ? ' · ' + selected.net : '') : title.textContent;
     const activeNet = selected.type === 'net' ? selected : netToggle.checked && selected.type !== 'part' ? selectedNet : null;
-    if (activeNet) properties.append(make('p', 'inspector-help', `Full net highlighted · ${activeNet.name} · ${activeNet.primitives.length} copper/drawing primitives`));
+    const memberBuses = activeNet && busIndex ? busIndex.forNet(activeNet.name) : [];
+    if (activeNet) properties.append(make('p', 'inspector-help', `Full net highlighted · ${activeNet.name} · ${activeNet.primitives.length} copper/drawing primitives${memberBuses.length ? ' · bus ' + memberBuses.map(b => b.name).join(', ') + ' highlighted' : ''}`));
     renderFields(inspectionFields(selected));
     if (['pcb','schematic'].includes(viewer.kind) && typeof viewer.openInset === 'function') properties.append(button('Open contextual preview', () => { viewer.openInset().catch(error => { if (!viewer.disposed) viewer.chrome.setStatus(error.message, true); }); }));
     if (selectedNet && selected.type !== 'net') properties.append(button('Highlight net ' + selectedNet.name, () => selectNet(selectedNet.id, { locate: false })));
+    extrasModule?.renderExtraNetControls({ dpCandidateName: activeNet?.name || selectedNet?.name || selected.net, nets: model.nets, memberBuses, properties, make, section, button, selectDifferentialPair, selectBus, selectNet });
     const selectedPart = selected.type === 'part' ? selected : selected.part;
     const evidence = selected.classAssignments || selectedPart?.classAssignments;
     const classButtons = [
@@ -348,16 +400,55 @@ export function createInspector(viewer) {
   }
   function highlight(record, locate = false) {
     const owner = record?.part || record;
-    const net = record?.type === 'net' ? record : netToggle.checked && record?.type !== 'part' ? model.netFor(record) : null;
-    const primitives = net?.primitives || (record?.type === 'pad' || record?.type === 'pin' ? record.primitives : owner?.primitives) || [];
+    const net = record?.type === 'net' ? record : netToggle.checked && record?.type !== 'part' && record?.type !== 'diffpair' && record?.type !== 'bus' ? model.netFor(record) : null;
+    const memberBuses = net && busIndex ? busIndex.forNet(net.name) : [];
+    const primitives = record?.type === 'diffpair' || record?.type === 'bus'
+      ? record.primitives
+      : net
+        ? (memberBuses.length ? [...new Set([...net.primitives, ...memberBuses.flatMap(b => b.primitives)])] : net.primitives)
+        : (record?.type === 'pad' || record?.type === 'pin' ? record.primitives : owner?.primitives) || [];
     if (viewer.view === '3d' && record?.type === 'class') { viewer.renderer?.setSelection?.({uuids: unique(record.records.map(part => part.uuid))}); return; }
+    if (viewer.view === '3d' && record?.type === 'diffpair') {
+      if(viewer.renderer?.setSelectionStyle)viewer.renderer.setSelectionStyle({mode:viewer.highlightMode||'dim',color:viewer.highlightColor||'source'});
+      else viewer.renderer?.setSelectionDim?.(viewer.highlightMode!=='bright');
+      viewer.renderer?.setSelection?.({ netNames: [record.positive.name, record.negative.name] });
+      return;
+    }
     if (viewer.view === '3d') { if(viewer.renderer?.setSelectionStyle)viewer.renderer.setSelectionStyle({mode:viewer.highlightMode||'dim',color:viewer.highlightColor||'source'});else viewer.renderer?.setSelectionDim?.(viewer.highlightMode!=='bright'); viewer.renderer?.setSelection?.(net ? { netNames: [net.name] } : record ? { uuids: unique([model.find(owner.uuid) === owner ? owner.uuid : '', ...(owner.pads || []).filter(pad => model.find(pad.uuid) === pad).map(pad => pad.uuid), model.find(record.uuid) === record ? record.uuid : '']) } : {}); if (locate && !net && owner?.type === 'part' && model.find(owner.uuid) === owner) viewer.renderer?.focusPart?.(owner.uuid); return; }
     if (viewer.view === 'manufacturing') return;
-    viewer.renderer?.setNetHighlight?.(record && primitives.length ? { primitives } : null, { mode: viewer.highlightMode||'dim', selectionColor: viewer.highlightColor||'source' });
-    if (locate && record?.primitives?.length && viewer.renderer?.viewport?.camera) {
-      const bounds = globalThis.KiCadOwnedCanvas?.bounds(record.primitives); if (bounds) { const margin = Math.max(1, Math.max(bounds.w, bounds.h) * 0.15); viewer.renderer.viewport.camera.bbox = { x: bounds.x - margin, y: bounds.y - margin, w: Math.max(bounds.w, 1) + margin * 2, h: Math.max(bounds.h, 1) + margin * 2 }; }
+    if (record?.type === 'diffpair' && viewer.renderer?.setNetHighlights) {
+      viewer.renderer.setNetHighlights([record.positive, record.negative], { mode: viewer.highlightMode||'dim', selectionColor: viewer.highlightColor||'source' });
+    } else {
+      viewer.renderer?.setNetHighlight?.(record && primitives.length ? { primitives } : null, { mode: viewer.highlightMode||'dim', selectionColor: viewer.highlightColor||'source' });
+    }
+    if (locate && primitives.length && viewer.renderer?.viewport?.camera) {
+      const bounds = globalThis.KiCadOwnedCanvas?.bounds(primitives); if (bounds) { const margin = Math.max(1, Math.max(bounds.w, bounds.h) * 0.15); viewer.renderer.viewport.camera.bbox = { x: bounds.x - margin, y: bounds.y - margin, w: Math.max(bounds.w, 1) + margin * 2, h: Math.max(bounds.h, 1) + margin * 2 }; }
     }
     viewer.renderer?.draw?.();
+  }
+  function selectBus(bus, { locate = false } = {}) {
+    if (!bus || viewer.view !== 'schematic') return false;
+    selected = bus;
+    if (viewer.renderer) viewer.renderer.selected = null;
+    highlight(bus, locate);
+    renderProperties();
+    if (viewer.inspectOnSelect !== false) { setTab('properties'); toggle(true); }
+    viewer.emit('select', { item: { kind: 'bus', id: bus.id, name: bus.name }, path: viewer.path, view: viewer.view });
+    return true;
+  }
+  function selectDifferentialPair(id, { locate = false } = {}) {
+    if (!['pcb', 'schematic', '3d'].includes(viewer.view) || !extrasModule) return false;
+    const seedNet = model.findNet?.(id) || model.nets.find(n => n.id === id || n.name === id);
+    const netName = seedNet?.name || (typeof id === 'string' ? id : '');
+    const record = netName ? extrasModule.buildDiffPairSelection(netName, model.nets, viewer.path) : null;
+    if (!record) return false;
+    selected = record;
+    if (viewer.renderer) viewer.renderer.selected = null;
+    highlight(selected, locate);
+    renderProperties();
+    if (viewer.inspectOnSelect !== false) { setTab('properties'); toggle(true); }
+    viewer.emit('select', { item: { kind: 'diffpair', netName: record.positive.name, partnerNetName: record.negative.name }, path: viewer.path, view: viewer.view });
+    return true;
   }
   function selectClass(type, name) {
     const records = type === 'net'
@@ -391,11 +482,33 @@ export function createInspector(viewer) {
     viewer.emit('select', { item: { kind: 'net', id: net.id, netName: net.name }, path: viewer.path, view: viewer.view }); return true;
   }
   function updateNetResults() {
-    const query = netSearch.value?.trim().toLowerCase().slice(0, 200) || '', found = model.nets.filter(net => (net.name+' '+classNames(net.classAssignments,'net').join(' ')).toLowerCase().includes(query));
-    netCount.textContent = found.length + ' nets' + (found.length > MAX_RESULTS ? ' · showing first 100' : '') + (viewer.kind === 'schematic' ? ' · per-file saved connectivity' : '');
-    netResults.replaceChildren(...found.slice(0, MAX_RESULTS).map(net => { const node = button('Select net ' + net.name, () => selectNet(net.id, { locate: true })); node.disabled = !net.primitives.length; return node; }));
+    const query = netSearch.value?.trim().toLowerCase().slice(0, 200) || '';
+    const busRows = viewer.kind === 'schematic' && busIndex ? busIndex.buses.filter(b => b.name.toLowerCase().includes(query)).map(bus => {
+      const node = button(`Unfold bus ${bus.name} (${bus.members.length})`, () => selectBus(bus, { locate: true }));
+      return node;
+    }) : [];
+    const found = model.nets.filter(net => (net.name+' '+classNames(net.classAssignments,'net').join(' ')).toLowerCase().includes(query));
+    netCount.textContent = found.length + ' nets' + (busRows.length ? ` · ${busRows.length} ${busRows.length === 1 ? 'bus' : 'buses'}` : '') + (found.length > MAX_RESULTS ? ' · showing first 100' : '') + (viewer.kind === 'schematic' ? ' · per-file saved connectivity' : '');
+    netResults.replaceChildren(...busRows, ...found.slice(0, MAX_RESULTS).map(net => { const node = button('Select net ' + net.name, () => selectNet(net.id, { locate: true })); node.disabled = !net.primitives.length; return node; }));
   }
-  function select(item, { locate = true } = {}) { selected = model.resolve(item); highlight(selected, locate && viewer.view === '3d'); renderProperties(); if (selected && viewer.inspectOnSelect !== false) { setTab('properties'); toggle(true); } }
+  function select(item, { locate = true } = {}) {
+    if (item && viewer.kind === 'schematic' && busIndex) {
+      const resolvedTmp = model.resolve(item);
+      const busHit = resolvedTmp?.primitives?.map(p => busIndex.forPrimitive(p)).find(Boolean);
+      if (busHit && (!resolvedTmp.net && !model.netFor(resolvedTmp))) {
+        selected = busHit;
+        highlight(selected, false);
+        renderProperties();
+        if (viewer.inspectOnSelect !== false) { setTab('properties'); toggle(true); }
+        return;
+      }
+    }
+    selected = model.resolve(item);
+    highlight(selected, locate && viewer.view === '3d');
+    renderProperties();
+    if (activeTab === 'power') renderPowerPanel();
+    if (selected && viewer.inspectOnSelect !== false) { setTab('properties'); toggle(true); }
+  }
   const escape = event => { if (event.key === 'Escape' && open) { toggle(false); viewer.inspectorButton?.focus?.(); } };
   viewer.surface.addEventListener?.('keydown', escape);
   search.oninput = updateResults; netSearch.oninput = updateNetResults; netToggle.onchange = () => { highlight(selected); renderProperties(); };
@@ -408,29 +521,57 @@ export function createInspector(viewer) {
     if (!labelToggle.disabled) { viewer.renderer.setNetNames(model.nets); viewer.renderer.showNetNames = labelsEnabled; viewer.renderer.draw?.(); }
   }
   labelToggle.onchange = () => { labelsEnabled = labelToggle.checked; syncRenderer(); };
-  const api = { style, panel, search, results, resultCount, clearButton, closeButton, propertiesTab, partsTab, properties, partsPanel, netsTab, netSearch, netResults, netToggle, layerSection: null,
-    sizing, toggle, select, refreshLayers, syncRenderer, labelToggle, autoInspect, refreshHighlight() {highlight(selected);},
-    setModel(value) { model = value; selected = null; properties.scrollTop = 0; search.value = ''; netSearch.value = ''; updateResults(); updateNetResults(); renderProperties(); },
+  const api = { style, panel, search, results, resultCount, clearButton, closeButton, propertiesTab, partsTab, properties, partsPanel, netsTab, netSearch, netResults, powerTab, powerPanel, netToggle, layerSection: null,
+    sizing, toggle, setTab, select, refreshLayers, syncRenderer, labelToggle, autoInspect, refreshHighlight() {highlight(selected);},
+    setModel(value) {
+      model = value; selected = null; busIndex = null; cachedPowerTree = null; ++powerTicket;
+      properties.scrollTop = 0; search.value = ''; netSearch.value = '';
+      if (extrasModule && model?.kind === 'schematic' && model.ast) busIndex = extrasModule.buildSchematicBusIndex(model.ast, model.design, model.nets);
+      else if (model?.ast) ensureExtras().then(() => { if (!viewer.disposed && model === value) { updateNetResults(); if (selected) { highlight(selected); renderProperties(); } } });
+      updateResults(); updateNetResults(); renderProperties();
+      if (activeTab === 'power') renderPowerPanel();
+    },
     resetSelection() { selected = null; renderProperties(); },
+    hoverCopperInfo(primitive) {
+      if (!primitive) return null;
+      const net = model.netForPrimitive?.(primitive) || null;
+      const netName = net?.name || primitive.netName || '';
+      if (!netName) return null;
+      let padLabel = '';
+      if (primitive.kind === 'pad') {
+        const owner = primitive.ownerUuid ? model.find(primitive.ownerUuid) : null;
+        const pin = [primitive.pinNumber ?? primitive.name, primitive.pinName].filter(Boolean).join(' ');
+        padLabel = [owner?.reference, pin ? `Pad ${pin}` : ''].filter(Boolean).join(' · ');
+      } else if (primitive.kind === 'via') {
+        padLabel = 'Via';
+      }
+      return { netName, padLabel, layer: primitive.layer || '' };
+    },
     getSelectionPosition() {const p=selected?.position;if(!p||![p.x,p.y].every(Number.isFinite))return null;const q=selected.type==='segment'?selected.end:null;return {x:q&&Number.isFinite(q.x)?(p.x+q.x)/2:p.x,y:q&&Number.isFinite(q.y)?(p.y+q.y)/2:p.y,layer:selected.layer||selected.layers?.find(l=>/^(F|B|In\d+)\.Cu$/.test(l))||null};},
-    getSelection() {if(!selected)return null;const net=selected.type==='net'?selected:model.netFor(selected);return {kind:selected.type,...(selected.uuid?{uuid:selected.uuid}:{}),...(selected.id?{id:selected.id}:{}),...(selected.part?.uuid?{ownerUuid:selected.part.uuid}:{}),...(net?.name||selected.net?{netName:net?.name||selected.net}:{}),...(['pad','pin'].includes(selected.type)?{pinNumber:selected.number}:{})};},
+    getSelection() {if(!selected)return null;if(selected.type==='diffpair')return {kind:'diffpair',id:selected.id,netName:selected.positive.name,partnerNetName:selected.negative.name};if(selected.type==='bus')return {kind:'bus',id:selected.id,name:selected.name};const net=selected.type==='net'?selected:model.netFor(selected);return {kind:selected.type,...(selected.uuid?{uuid:selected.uuid}:{}),...(selected.id?{id:selected.id}:{}),...(selected.part?.uuid?{ownerUuid:selected.part.uuid}:{}),...(net?.name||selected.net?{netName:net?.name||selected.net}:{}),...(['pad','pin'].includes(selected.type)?{pinNumber:selected.number}:{})};},
     selectObject(id,{locate=false,pinNumber}={}){let record=model.find(id);if(record?.type==='part'&&pinNumber!==undefined)record=model.resolve({uuid:record.uuid,ownerUuid:record.uuid,kind:'pin',pinNumber});return record?selectRecord(record,locate):false;},
     fastLookup: {
       partByIds(ids) { const found = new Set(); for (const id of ids) { const r = model.find(id); if (r?.type === 'part' && r.uuid && model.find(r.uuid) === r) found.add(r); } return [...found]; },
       partsBySchematicUuid: id => (model.findBySchematicUuid?.(id) || []).filter(r => r.uuid && model.find(r.uuid) === r),
+      partsBySchematicPath: p => (model.findBySchematicPath?.(p) || []).filter(r => r.uuid && model.find(r.uuid) === r),
       netById: id => model.findNet?.(id) || null,
       netsByName: name => model.netsNamed?.(name) || [],
     },
-    getParts() { return model.parts.map(part => ({ id: part.id, uuid: part.uuid, reference: part.reference, value: part.value, footprint: part.footprint, layer: part.layer, schematicUuid: part.schematicUuid, ...(part.savedComponentClasses?.length ? {savedComponentClasses:[...part.savedComponentClasses]} : {}), ...(part.classAssignments?.length ? {classAssignments:[...part.classAssignments]} : {}) })); },
+    getParts() { return model.parts.map(part => ({ id: part.id, uuid: part.uuid, reference: part.reference, value: part.value, footprint: part.footprint, layer: part.layer, schematicUuid: part.schematicUuid, ...(part.schematicPath ? { schematicPath: part.schematicPath } : {}), ...(part.savedComponentClasses?.length ? {savedComponentClasses:[...part.savedComponentClasses]} : {}), ...(part.classAssignments?.length ? {classAssignments:[...part.classAssignments]} : {}) })); },
     selectPart(id, { locate = true } = {}) { const part = model.find(id); return part?.type === 'part' && part.uuid && model.find(part.uuid) === part ? selectRecord(part, locate) : false; },
     getNets() { return model.nets.map(net => ({ id: net.id, name: net.name, layers: [...net.layers], count: net.primitives.length, ...(net.classAssignments?.length ? {classAssignments:[...net.classAssignments]} : {}) })); },
+    getBuses() { return (busIndex?.buses || []).map(b => ({ id: b.id, name: b.name, members: b.members.map(m => ({ name: m.name, wired: Boolean(m.net) })) })); },
+    hasExtras: () => Boolean(extrasModule),
+    ensureExtras,
     selectNet,
+    selectBus: id => { const b = typeof id === 'object' ? id : busIndex?.byId.get(id) || busIndex?.buses.find(x => x.name === id); return b ? selectBus(b, { locate: true }) : false; },
+    selectDifferentialPair: (id, opts) => extrasModule ? selectDifferentialPair(id, opts) : ensureExtras().then(() => selectDifferentialPair(id, opts)),
     selectClass,
     partGeometry(uuid) { const part = model.find(uuid); return part?.type === 'part' && part.uuid === uuid ? part.primitives : []; },
     partIdentity(item) { const record = model.resolve(item); const part = record?.type === 'part' ? record : record?.part; return part?.uuid && model.find(part.uuid) === part ? part.uuid : null; },
     isOpen() { return open; },
     getWarnings() { return [...(model?.warnings || [])]; },
-    dispose() { sizing.dispose(); viewer.surface.removeEventListener?.('keydown', escape); search.oninput = netSearch.oninput = netToggle.onchange = labelToggle.onchange = autoInspect.onchange = null; for (const node of [clearButton, closeButton, propertiesTab, partsTab, netsTab]) node.onclick = null; model = null; selected = null; panel.remove(); },
+    dispose() { ++powerTicket; sizing.dispose(); viewer.surface.removeEventListener?.('keydown', escape); search.oninput = netSearch.oninput = netToggle.onchange = labelToggle.onchange = autoInspect.onchange = null; for (const node of [clearButton, closeButton, propertiesTab, partsTab, netsTab, powerTab]) node.onclick = null; model = null; selected = null; busIndex = null; cachedPowerTree = null; panel.remove(); },
   };
   setTab(activeTab); renderProperties(); updateResults(); return api;
 }

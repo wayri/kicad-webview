@@ -1,6 +1,6 @@
 /* Copyright (c) 2026 wayri. SPDX-License-Identifier: MPL-2.0 */
 /* Public, browser-only source resolution. No service credentials or filesystem access. */
-import { isDrawingPath, isManufacturingPath, isArchivePath, isWorksheetPath } from './source-types.mjs';
+import { isDrawingPath, isAltiumPath, isManufacturingPath, isArchivePath, isWorksheetPath } from './source-types.mjs';
 import { detectManufacturing } from './manufacturing/index.mjs';
 import { MAX_SOURCE_BYTES } from './project-bounds.mjs';
 const MAX_SOURCE = MAX_SOURCE_BYTES;
@@ -121,13 +121,28 @@ async function loadProject(project, options) {
   const requested = options.file || project.entry;
   const entry = requested ? project.files.find(item => item.path === requested && drawing(item.path))
     : [...project.files].filter(item => drawing(item.path)).sort((a, b) => {
-      const pcbFirst = Number(/\.kicad_pcb$/i.test(b.path)) - Number(/\.kicad_pcb$/i.test(a.path));
-      return pcbFirst || Number(isWorksheetPath(a.path))-Number(isWorksheetPath(b.path)) || (a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
+      const pcbFirst = Number(/\.(?:kicad_pcb|pcbdoc)$/i.test(b.path)) - Number(/\.(?:kicad_pcb|pcbdoc)$/i.test(a.path));
+      const nonPrj = Number(/\.prjpcb$/i.test(a.path)) - Number(/\.prjpcb$/i.test(b.path));
+      return pcbFirst || nonPrj || Number(isWorksheetPath(a.path))-Number(isWorksheetPath(b.path)) || (a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
     })[0];
   if (!entry) throw new Error('The requested project drawing is not listed.');
   const retained = Object.freeze({ ...project, entry: entry.path });
   if (isArchivePath(entry.path)) return { archive: await fetchBytes(entry.url, options), path: entry.path, project: retained };
   if (options.metadataOnly) return {path:entry.path,project:retained};
+  if (project.files.some(item => isAltiumPath(item.path)) && (isAltiumPath(entry.path) || !requested)) {
+    const { convertAltiumFileSet } = await import('./altium-importer.mjs');
+    const fetched = [];
+    let total = 0;
+    for (const item of project.files.filter(f => isAltiumPath(f.path))) {
+      const bytes = await fetchBytes(item.url, { ...options, limit: 64 * 1024 * 1024 });
+      total += bytes.byteLength;
+      if (total > 128 * 1024 * 1024) throw new Error('Altium project exceeds 128 MiB.');
+      fetched.push({ path: item.path, bytes });
+    }
+    const converted = convertAltiumFileSet(fetched);
+    const chosen = requested ? converted.files.find(f => f.originalAltiumPath === requested || f.path === requested) : null;
+    return { altiumFiles: converted.files, altiumWarnings: converted.warnings, path: chosen?.path || converted.files[0]?.path || entry.path, project: retained };
+  }
   if (isManufacturingPath(entry.path)) {
     const files=[]; let total=0;
     for(const item of project.files.filter(item=>isManufacturingPath(item.path))) {
@@ -201,10 +216,11 @@ async function loadGithub(url, options) {
     // explicit external URL stays external, so do not label the whole manifest pinned.
     return loadProject(project, options);
   }
-  if (location.type === 'blob' && drawing(location.path) && !options.file) {
+  if (location.type === 'blob' && drawing(location.path) && !/\.prjpcb$/i.test(location.path) && !options.file) {
     const address=rawURL(location.repository, revision, location.path);
     if(isArchivePath(location.path)) return {archive:await fetchBytes(address,options),path:location.path,project:null};
     if(options.metadataOnly) return {path:location.path,project:{entry:location.path,files:[{path:location.path,url:address}]}};
+    if(isAltiumPath(location.path)) return {altiumBytes:await fetchBytes(address,options),path:location.path,project:null};
     return { source: await fetchText(address, isWorksheetPath(location.path)?{...options,limit:2*1024*1024}:options), path: location.path, project: null };
   }
   const tree = await json(`${api}/git/trees/${commit.commit.tree.sha}?recursive=1`);
@@ -212,10 +228,10 @@ async function loadGithub(url, options) {
   if (tree.truncated !== false || !Array.isArray(tree.tree)) throw new Error('Invalid GitHub file listing.');
   let directory = location.path;
   if (location.type === 'blob') {
-    if (!/\.kicad_pro$/i.test(location.path)) throw new TypeError('Choose a KiCad project, schematic or PCB link.');
+    if (!/\.(?:kicad_pro|prjpcb)$/i.test(location.path)) throw new TypeError('Choose a KiCad or Altium project, schematic or PCB link.');
     directory = location.path.split('/').slice(0, -1).join('/');
     if (!tree.tree.some(item => item.path === location.path && item.type === 'blob' && !['120000', '160000'].includes(item.mode)))
-      throw new Error('The requested KiCad project is not present at this revision.');
+      throw new Error('The requested project is not present at this revision.');
   }
   const files = [];
   for (const item of tree.tree) {
@@ -224,13 +240,57 @@ async function loadGithub(url, options) {
     files.push(Object.freeze({ path: item.path, url: rawURL(location.repository, revision, item.path) }));
     if (files.length > MAX_FILES) throw new Error('The project exceeds 256 supported files. Use a smaller project manifest.');
   }
-  if (!files.some(item => drawing(item.path))) throw new Error('No supported KiCad or manufacturing drawings were found in this project.');
+  if (!files.some(item => drawing(item.path))) throw new Error('No supported KiCad, Altium or manufacturing drawings were found in this project.');
   let entry;
   if (location.type === 'blob') {
-    const stem = location.path.replace(/\.kicad_pro$/i, '');
-    entry = [stem + '.kicad_pcb', stem + '.kicad_sch'].find(path => files.some(item => item.path === path));
+    const stem = location.path.replace(/\.(?:kicad_pro|prjpcb)$/i, '');
+    entry = [stem + '.kicad_pcb', stem + '.kicad_sch', stem + '.PcbDoc', stem + '.SchDoc'].find(path => files.some(item => item.path.toLowerCase() === path.toLowerCase()))?.replace(/.*/, m => files.find(i => i.path.toLowerCase() === m.toLowerCase()).path);
   }
   return loadProject({ files: Object.freeze(files), entry, revision, repository: location.repository }, options);
+}
+
+async function loadGitlab(url, options) {
+  let parts;
+  try { parts = url.pathname.split('/').filter(Boolean).map(decodeURIComponent); }
+  catch { throw new TypeError('Invalid encoded GitLab path.'); }
+  const dashIdx = parts.indexOf('-');
+  const groupRepo = dashIdx > 0 ? parts.slice(0, dashIdx) : parts;
+  if (groupRepo.length < 2 || groupRepo.some(p => !/^[A-Za-z0-9_.-]+$/.test(p) || ['.', '..'].includes(p)))
+    throw new TypeError('Use a GitLab project, tree or file link.');
+  const projectPath = groupRepo.join('/').replace(/\.git$/i, '');
+  const kind = dashIdx > 0 ? parts[dashIdx + 1] : 'repo';
+  if (kind === 'blob' && parts.length >= dashIdx + 4) {
+    const ref = options.ref || parts[dashIdx + 2];
+    const filePath = parts.slice(dashIdx + 3).join('/');
+    if (drawing(filePath) && !/\.prjpcb$/i.test(filePath) && !options.file) {
+      const raw = `https://gitlab.com/${projectPath}/-/raw/${encodeURIComponent(ref)}/${filePath.split('/').map(encodeURIComponent).join('/')}`;
+      if (isArchivePath(filePath)) return { archive: await fetchBytes(raw, options), path: filePath, project: null };
+      if (options.metadataOnly) return { path: filePath, project: { entry: filePath, files: [{ path: filePath, url: raw }] } };
+      if (isAltiumPath(filePath)) return { altiumBytes: await fetchBytes(raw, options), path: filePath, project: null };
+      return { source: await fetchText(raw, isWorksheetPath(filePath) ? { ...options, limit: 2 * 1024 * 1024 } : options), path: filePath, project: null };
+    }
+  }
+  const apiBase = `https://gitlab.com/api/v4/projects/${encodeURIComponent(projectPath)}`;
+  let ref = options.ref || (dashIdx > 0 && ['tree', 'blob'].includes(kind) ? parts[dashIdx + 2] : '');
+  if (!ref) {
+    const projRes = await readResponse(apiBase, { ...options, credentials: 'omit', limit: MAX_METADATA });
+    ref = parseJSON(projRes.source)?.default_branch || 'main';
+  }
+  const subPath = dashIdx > 0 && ['tree', 'blob'].includes(kind) ? parts.slice(dashIdx + 3).join('/') : '';
+  const directory = kind === 'blob' ? subPath.split('/').slice(0, -1).join('/') : subPath;
+  const treeUrl = `${apiBase}/repository/tree?recursive=true&per_page=100&ref=${encodeURIComponent(ref)}${directory ? '&path=' + encodeURIComponent(directory) : ''}`;
+  const treeRes = await readResponse(treeUrl, { ...options, credentials: 'omit', limit: MAX_METADATA });
+  const listing = parseJSON(treeRes.source);
+  if (!Array.isArray(listing)) throw new Error('Invalid GitLab file listing.');
+  const files = [];
+  for (const item of listing) {
+    if (item?.type !== 'blob' || !safePath(item.path) || !supported(item.path)) continue;
+    const raw = `https://gitlab.com/${projectPath}/-/raw/${encodeURIComponent(ref)}/${item.path.split('/').map(encodeURIComponent).join('/')}`;
+    files.push(Object.freeze({ path: item.path, url: raw }));
+    if (files.length > MAX_FILES) break;
+  }
+  if (!files.some(item => drawing(item.path))) throw new Error('No supported KiCad, Altium or manufacturing drawings were found in this GitLab project.');
+  return loadProject({ files: Object.freeze(files), revision: ref, repository: projectPath }, options);
 }
 
 /** Resolve one selected drawing while retaining project file URLs for navigation/assets. */
@@ -240,9 +300,7 @@ export async function resolveSource(input, { baseURL, signal, ref, file, credent
     return loadProject(normalizeManifest(input, baseURL), options);
   let url = httpURL(input, baseURL);
   if (url.hostname === 'github.com' && !url.port && url.protocol === 'https:') return loadGithub(url, options);
-  if (url.hostname === 'gitlab.com' && !url.port && url.protocol === 'https:' && url.pathname.includes('/-/blob/')) {
-    url = new URL(url.href.replace('/-/blob/', '/-/raw/'));
-  }
+  if (url.hostname === 'gitlab.com' && !url.port && url.protocol === 'https:' && !url.pathname.includes('/-/raw/')) return loadGitlab(url, options);
   if (/\.kicad_pro$/i.test(url.pathname))
     throw new TypeError('A hosted .kicad_pro needs a project manifest listing its schematic and PCB URLs.');
   if(isArchivePath(url.pathname)) return {archive:await fetchBytes(url,options),path:decodeURIComponent(url.pathname.split('/').at(-1)),project:null};
@@ -250,6 +308,10 @@ export async function resolveSource(input, { baseURL, signal, ref, file, credent
     let path;try{path=decodeURIComponent(url.pathname.split('/').at(-1));}catch{throw new TypeError('Invalid encoded design filename.');}
     const project=normalizeManifest({entry:path,files:[{path,url:url.href}]},url.href);
     return {path,project};
+  }
+  if (isAltiumPath(url.pathname)) {
+    let path;try{path=decodeURIComponent(url.pathname.split('/').at(-1));}catch{throw new TypeError('Invalid encoded design filename.');}
+    return { altiumBytes: await fetchBytes(url, options), path, project: null };
   }
   const result = await readResponse(url, { ...options, limit: /\.json$/i.test(url.pathname) ? MAX_METADATA : isWorksheetPath(url.pathname) ? 2*1024*1024 : MAX_SOURCE });
   if (/\.json$/i.test(url.pathname) || /\bapplication\/(?:[a-z\d.+-]+\+)?json\b/i.test(result.type)) {

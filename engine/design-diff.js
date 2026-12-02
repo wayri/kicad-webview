@@ -393,7 +393,7 @@
     let total = 0;
     for (const file of files) {
       if (!file || typeof file.path !== "string" || typeof file.content !== "string" ||
-        !/\.kicad_(?:sch|pcb)$/i.test(file.path) || paths.has(file.path)) {
+        !/\.(?:kicad_(?:sch|pcb)|schdoc|pcbdoc)$/i.test(file.path) || paths.has(file.path)) {
         throw new Error("Invalid or duplicate KiCad file entry.");
       }
       paths.add(file.path);

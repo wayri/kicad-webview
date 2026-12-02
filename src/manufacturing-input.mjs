@@ -11,7 +11,7 @@ export async function normalizeFiles(input, { signal, lazyBoards = false } = {})
       let size=0;const text=file.source,limit=Math.min(32*1024*1024,128*1024*1024-total);
       if(text.length>limit)throw new Error('Files exceed the byte limit.');
       for(let n=0;n<text.length;n++){const code=text.charCodeAt(n);size+=code<128?1:code<2048?2:3;if(code>=0xd800&&code<=0xdbff&&n+1<text.length){const low=text.charCodeAt(n+1);if(low>=0xdc00&&low<=0xdfff){size++;n++;}}if(size>limit)throw new Error('Files exceed the byte limit.');}
-      total+=size;result.push({path,source:text});continue;
+      total+=size;result.push({path,source:text,...(file.altiumExperimental?{altiumExperimental:true,originalAltiumPath:file.originalAltiumPath}:{})});continue;
     }
     else if(file.bytes instanceof Uint8Array)bytes=file.bytes;
     else if(file.bytes instanceof ArrayBuffer)bytes=new Uint8Array(file.bytes);

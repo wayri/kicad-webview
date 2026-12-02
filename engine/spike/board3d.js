@@ -46,7 +46,7 @@ import { sphereFitDistance,boxFitDistance } from "./fitPolicy.mjs";
 import {createPresentationStudio} from "./presentationStudio.mjs";
 import { qualityName, qualityViewport, graphicsProfile, boardOcclusion, boardClipRange, boxNearDepth, configureOcclusionDepth, studioLights, studioMaterials, padHasMaskOpening, physicalColors } from "./renderQuality.mjs";
 import {createAnalysisOverlayController} from "./registeredResult3d.mjs";
-import { createSourceZoneIndex,drillLoopInsideBoard } from "./sourceGeometry.mjs";
+import { createSourceZoneIndex,drillLoopInsideBoard,boardRimGeometry,extrudeBoardSubstrate } from "./sourceGeometry.mjs";
 import { padSourceDetails,padCopperAbsent } from "./padGeometry.mjs";
 import { MeasurementSession,distanceLabel,snapProjectedEdges } from "./measurement3d.mjs";
 import { boardViewPresets,boardViewPreset } from "./viewPresets.mjs";
@@ -63,12 +63,12 @@ export {mountSavedResult3D} from "./wayricadResult3d.mjs";
 
 const STYLE = `
   :host{display:block;width:100%;height:100%;container-type:inline-size;font:12px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;
-    --ink:#e6e9ef;--surface:#151820;--bar:#1e2128;--border:#343944;--accent:#91b9ff;
-    --muted:#9ca5b5;--button:#292d36;--button-border:#343944;--button-ink:#e6e9ef;
-    --hint:#1e2128e8;--panel:#1e2128f2;--menu:#252a34;--notice:#1e2128;color:var(--ink);color-scheme:dark;--tools-bottom:58px}
-  :host([data-theme="light"]){--ink:#252c38;--surface:#e7ebf1;--bar:#fff;--border:#d9dee7;
-    --accent:#336ac2;--muted:#616d80;--button:#edf0f5;--button-border:#d9dee7;--button-ink:#252c38;
-    --hint:#ffffffed;--panel:#fffffff2;--menu:#fff;--notice:#fff;color-scheme:light}
+    --ink:#eaedf1;--surface:#181a1d;--bar:#202327;--border:#363b42;--accent:#79d7c0;
+    --muted:#9da5b0;--button:#282c31;--button-border:#363b42;--button-ink:#eaedf1;
+    --hint:#202327eb;--panel:#202327f5;--menu:#282c31;--notice:#202327;color:var(--ink);color-scheme:dark;--tools-bottom:58px}
+  :host([data-theme="light"]){--ink:#1b222c;--surface:#eef1f5;--bar:#ffffff;--border:#d4dae2;
+    --accent:#2a7b68;--muted:#5a6573;--button:#eceff3;--button-border:#d4dae2;--button-ink:#1b222c;
+    --hint:#ffffffed;--panel:#fffffff5;--menu:#ffffff;--notice:#ffffff;color-scheme:light}
   *{box-sizing:border-box}.shell{display:flex;flex-direction:column;width:100%;height:100%;min-height:0;background:var(--surface)}
   .bar{display:flex;align-items:center;gap:6px;min-height:40px;padding:5px 10px;background:var(--bar);border-bottom:1px solid var(--border);flex-wrap:nowrap;flex-shrink:0;min-width:0}
   .title{font-size:10px;font-weight:650;letter-spacing:.07em;color:var(--muted);white-space:nowrap}.detail{font-size:11px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted)}.spacer{flex:1;min-width:0}
@@ -141,7 +141,7 @@ function makeInstanced(group, geometry, material, records, place, identity) {
   const mesh = new THREE.InstancedMesh(geometry, material, records.length);
   const object = new THREE.Object3D();
   records.forEach((item, index) => {
-    place(object, item);
+    place(object, item, index);
     object.updateMatrix();
     mesh.setMatrixAt(index, object.matrix);
   });
@@ -379,31 +379,63 @@ export function mountBoard3D(container, source, options = {}) {
     if (!copperGroups.has(layer)) { const group = new THREE.Group(); group.name = layer; boardGroup.add(group); copperGroups.set(layer, group); }
     return copperGroups.get(layer);
   };
-  const shape = boardShape(board, world);
+  const outlineLoops = board.outlineLoops?.filter((loop) => loop.length >= 3) || [];
+  const outerFallback = outlineLoops[0] || [
+    [board.bounds.minX, board.bounds.minY], [board.bounds.maxX, board.bounds.minY],
+    [board.bounds.maxX, board.bounds.maxY], [board.bounds.minX, board.bounds.maxY]
+  ];
   // Saved pad/via drill loops cut the substrate itself; NPTH does not need a
   // copper annulus. Cap triangulation work and disclose omissions explicitly.
-  const drilled=new Set();let drillCount=0,drillPoints=0,omittedDrills=0;
+  const drilled=new Set(),acceptedDrills=[],acceptedHoleWorld=[];let drillCount=0,drillPoints=0,omittedDrills=0;
   const inside=(point,loop)=>{let result=false;for(let i=0,j=loop.length-1;i<loop.length;j=i++){const [a,b]=[loop[i],loop[j]];if((a[1]>point[1])!==(b[1]>point[1])&&point[0]<(b[0]-a[0])*(point[1]-a[1])/(b[1]-a[1])+a[0])result=!result;}return result;};
-  const outer=board.outlineLoops?.[0],outlineHoles=board.outlineLoops?.slice(1)||[];
+  const segDistSq=(p,a,b)=>{const dx=b[0]-a[0],dy=b[1]-a[1],l2=dx*dx+dy*dy,t=l2>0?Math.max(0,Math.min(1,((p[0]-a[0])*dx+(p[1]-a[1])*dy)/l2)):0,px=a[0]+t*dx-p[0],py=a[1]+t*dy-p[1];return px*px+py*py;};
+  const circleClearOfLoop=(pt,r,loop)=>{const r2=(r+1e-4)*(r+1e-4);for(let i=0,j=loop.length-1;i<loop.length;j=i++)if(segDistSq(pt,loop[j],loop[i])<=r2)return false;return true;};
+  const outer=board.outlineLoops?.[0],outlineHoles=board.outlineLoops?.slice(1)||[],drillOutlineCache=new Map();
   for(const item of [...nativePads,...throughVias.map(via=>({...via,shape:'circle',width:via.size,height:via.size,drillShape:'circle',rotation:0}))]){
-    if(!(item.drill>0))continue;const loop=smoothDrillOutline(item);if(!loop){omittedDrills++;continue;}
-    const angle=(item.rotation||0)*Math.PI/180,c=Math.cos(angle),s=Math.sin(angle),[cx,cy]=world(item.at);
+    if(!(item.drill>0))continue;
+    const dShape=item.drillShape||'circle',dw=item.drillWidth??item.drill,dh=item.drillHeight??(dShape==='circle'?dw:undefined),ox=item.drillOffset?.[0]||0,oy=item.drillOffset?.[1]||0;
+    const [cx,cy]=world(item.at);
+    const dedupKey=`${Math.round(cx*1e4)},${Math.round(cy*1e4)},${Math.round((item.rotation||0)*100)},${dShape},${dw},${dh},${ox},${oy}`;
+    if(drilled.has(dedupKey))continue;
+    const cacheKey=`${dShape}|${dw}|${dh}|${ox}|${oy}`;
+    let loop=drillOutlineCache.get(cacheKey);
+    if(loop===undefined){loop=smoothDrillOutline(item,{minSegments:16});drillOutlineCache.set(cacheKey,loop||null);}
+    if(!loop){omittedDrills++;continue;}
     if(outlineHoles.some(hole=>inside(item.at,hole)))continue;
+    if(drillCount>=1024||drillPoints+loop.length>100000||!outer){omittedDrills++;continue;}
+    const angle=(item.rotation||0)*Math.PI/180,c=Math.cos(angle),s=Math.sin(angle);
     const points=loop.map(([x,y])=>[cx+x*c+y*s,cy+x*s-y*c]);
-    const key=JSON.stringify(points.map(point=>point.map(value=>Math.round(value*10000)/10000)));if(drilled.has(key))continue;
-    if(drillCount>=1024||drillPoints+points.length>100000||!outer||!drillLoopInsideBoard(points.map(([x,y])=>[x+centerX,centerY-y]),outer,outlineHoles)){omittedDrills++;continue;}
-    drilled.add(key);drillCount++;drillPoints+=points.length;shape.holes.push(pathFor(points,point=>point));
+    const saved=points.map(([x,y])=>[x+centerX,centerY-y]);
+    let minX=Infinity,maxX=-Infinity,minY=Infinity,maxY=-Infinity;
+    for(let i=0;i<saved.length;i++){const sx=saved[i][0],sy=saved[i][1];if(sx<minX)minX=sx;if(sx>maxX)maxX=sx;if(sy<minY)minY=sy;if(sy>maxY)maxY=sy;}
+    const nearby=acceptedDrills.filter(d=>d.maxX>=minX-1e-8&&d.minX<=maxX+1e-8&&d.maxY>=minY-1e-8&&d.minY<=maxY+1e-8);
+    const isPureCircle=dShape==='circle'&&dw===dh&&ox===0&&oy===0,circleRadius=isPureCircle?dw/2:0;
+    const validDrill=isPureCircle&&inside(item.at,outer)&&circleClearOfLoop(item.at,circleRadius,outer)&&outlineHoles.every(h=>!inside(h[0],saved)&&circleClearOfLoop(item.at,circleRadius,h))&&nearby.every(d=>d.circleRadius>0&&Math.hypot(item.at[0]-d.sx,item.at[1]-d.sy)>circleRadius+d.circleRadius+1e-4)
+      ? true : drillLoopInsideBoard(saved,outer,[...outlineHoles,...nearby.map(d=>d.loop)]);
+    if(!validDrill){omittedDrills++;continue;}
+    acceptedDrills.push({loop:saved,minX,maxX,minY,maxY,sx:item.at[0],sy:item.at[1],circleRadius});
+    drilled.add(dedupKey);drillCount++;drillPoints+=points.length;acceptedHoleWorld.push(points);
   }
   if(omittedDrills)geometryDiagnostics.push(`${omittedDrills} drill loops could not be cut within the saved-geometry/triangulation budget.`);
-  const substrate = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: substratePose.depth, bevelEnabled: false, curveSegments: 8 }),
-    [new THREE.MeshPhysicalMaterial(studioMaterials.solderMask),
-      new THREE.MeshStandardMaterial(studioMaterials.substrateEdge)]);
+  const outerWorld=outerFallback.map(world),allHoleWorld=[...outlineLoops.slice(1).map(loop=>loop.map(world)),...acceptedHoleWorld];
+  let substrateGeometry=extrudeBoardSubstrate(THREE,outerWorld,allHoleWorld,substratePose.depth,Earcut.triangulate);
+  let shape=null;
+  if(!substrateGeometry){
+    shape=boardShape(board,world);
+    for(const points of acceptedHoleWorld)shape.holes.push(pathFor(points,point=>point));
+    substrateGeometry=new THREE.ExtrudeGeometry(shape,{depth:substratePose.depth,bevelEnabled:false,curveSegments:8});
+  }
+  const substrate = new THREE.Mesh(substrateGeometry,
+    [configureCopperDepth(new THREE.MeshPhysicalMaterial(studioMaterials.solderMask),'substrate'),
+      configureCopperDepth(new THREE.MeshStandardMaterial(studioMaterials.substrateEdge),'substrate')]);
   substrate.position.z = substratePose.bottom;
   substrate.receiveShadow = true;presentation.addCaster(substrate);
   substrate.userData.record = { type: "Board", name: "Substrate", layer: "Edge.Cuts", id: "board" };
   substrate.userData.identity = viewportSceneIdentity("substrate", "Edge.Cuts", "board");
   boardGroup.add(substrate); pickables.push(substrate);translucency.add(substrate,'substrate');
-  const edges = new THREE.LineSegments(new THREE.EdgesGeometry(substrate.geometry, 20),
+  const toRimRing=loop=>{const out=loop.map(([x,y])=>({x,y}));if(out.length>2&&Math.hypot(out[0].x-out.at(-1).x,out[0].y-out.at(-1).y)<=1e-9)out.pop();return out;};
+  const shapeLike={extractPoints:()=>({shape:toRimRing(outerWorld),holes:allHoleWorld.map(toRimRing)})};
+  const edges = new THREE.LineSegments(boardRimGeometry(THREE,shapeLike,substratePose.depth),
     new THREE.LineBasicMaterial({ color: 0x9bb7ac, transparent: true, opacity: .42 }));
   edges.position.z = substratePose.bottom; boardGroup.add(edges);
   const silkGroup=new THREE.Group();boardGroup.add(silkGroup);
@@ -421,7 +453,7 @@ export function mountBoard3D(container, source, options = {}) {
   if(globalThis.KiCadPCBRenderer&&globalThis.KiCadOwnedCanvas?.arcThrough){
     try{
       const silk=globalThis.KiCadPCBRenderer.build(silkscreenSource(sourceAST),options.boardPath||'').primitives.filter(primitive=>!primitive.frame&&!primitive.hidden&&['F.SilkS','B.SilkS'].includes(primitive.layer));
-      const plan=silkscreenPlan(width,height,graphics.maxDimension,graphics.constrained),points=shape.extractPoints(8);
+      const plan=silkscreenPlan(width,height,graphics.maxDimension,graphics.constrained),points=(shape||shapeLike).extractPoints(8);
       const clips=[points.shape,...points.holes].map(loop=>loop.map(point=>[point.x+centerX,centerY-point.y]));
       for(const layer of ['F.SilkS','B.SilkS']){
         const primitives=silk.filter(primitive=>primitive.layer===layer);if(!primitives.length||!plan)continue;
@@ -440,33 +472,47 @@ export function mountBoard3D(container, source, options = {}) {
   for(const via of board.vias){const span=physicalPlan.viaSpans.get(via.id),outline=smoothPadOutline({shape:'circle',width:via.size,height:via.size,drill:via.drill,drillShape:'circle'});if(!outline||!span){omittedVias++;continue;}const key=JSON.stringify([via.size,via.drill,span.zMin,span.zMax]);if(!viaBatches.has(key)){if(viaBatches.size>=128){omittedVias++;continue;}viaBatches.set(key,{outline,span,vias:[]});}viaBatches.get(key).vias.push(via);}
   if(omittedVias)geometryDiagnostics.push(`${omittedVias} via bodies with unsupported annuli or unknown saved spans omitted.`);
   const viaWalls=new THREE.Group();boardGroup.add(viaWalls);
+  const viaWallMaterial=viaBatches.size?configureCopperDepth(new THREE.MeshStandardMaterial({color:physicalColors.exposedCopper,...studioMaterials.copper,side:THREE.DoubleSide,...copperDepthPolicy('barrel')}),'barrel'):null;
   for(const[key,batch]of viaBatches){const geometry=drillWallGeometry(THREE,smoothDrillOutline({drill:batch.vias[0].drill,drillShape:'circle'}),batch.span.zMax-batch.span.zMin);
-    const wallMaterial=new THREE.MeshStandardMaterial({color:physicalColors.exposedCopper,...studioMaterials.copper,side:THREE.DoubleSide,...copperDepthPolicy('via','wall')});
     // Render the saved bore wall, not a solid annulus through the dielectric.
-    const mesh=makeInstanced(viaWalls,geometry,wallMaterial,batch.vias,(object,via)=>{const[x,y]=world(via.at);object.position.set(x,y,batch.span.zMin);},viewportSceneIdentity('via-barrel',batch.span.through?'through':batch.span.from+'-'+batch.span.to,key));if(mesh){visibilityRecord(mesh,'vias',batch.span.through?'through':batch.span.from+'-'+batch.span.to);pickables.push(mesh);viaExplode.push({mesh,span:batch.span});}}
+    const mesh=makeInstanced(viaWalls,geometry,viaWallMaterial,batch.vias,(object,via)=>{const[x,y]=world(via.at);object.position.set(x,y,batch.span.zMin);},viewportSceneIdentity('via-barrel',batch.span.through?'through':batch.span.from+'-'+batch.span.to,key));if(mesh){visibilityRecord(mesh,'vias',batch.span.through?'through':batch.span.from+'-'+batch.span.to);pickables.push(mesh);viaExplode.push({mesh,span:batch.span});}}
   geometryDiagnostics.push('Outer copper uses saved plan centers/thickness (or the disclosed stackup fallback) with a 0.001 mm outward display offset; the substrate spans the outer copper inner faces. Saved zone fills are opaque zero-height display films inset by the smaller of 0.005 mm or one quarter of the copper thickness. Via bodies show the saved drill wall; plating thickness is not inferred.');
   const viaCapMaterial=viaBatches.size?copperCapMaterials(THREE,'via',{color:physicalColors.exposedCopper,...studioMaterials.copper}):null;
+  const padOnCopper=(item,layer)=>!padCopperAbsent(item)&&(Array.isArray(item.layers)&&item.layers.length
+    ? (item.layers.includes(layer)||item.layers.includes('*.Cu')||(item.layers.includes('F&B.Cu')&&['F.Cu','B.Cu'].includes(layer)))
+    : item.layer===layer);
+  const layerDrillHoles=new Map();
+  const pushLayerHole=(layer,at,drill,outerDiam)=>{if(!(drill>0&&outerDiam>drill)||!Array.isArray(at))return;const[x,y]=world(at);if(!layerDrillHoles.has(layer))layerDrillHoles.set(layer,[]);if(layerDrillHoles.get(layer).length<4096)layerDrillHoles.get(layer).push({x,y,drillRadius:drill/2,outerRadius:outerDiam/2});};
+  for(const via of board.vias){const span=physicalPlan.viaSpans.get(via.id);if(!span)continue;const i0=copperPlan.findIndex(l=>l.name===span.from),i1=copperPlan.findIndex(l=>l.name===span.to);if(i0>=0&&i1>=0){const lo=Math.min(i0,i1),hi=Math.max(i0,i1);for(let i=lo;i<=hi;i++)pushLayerHole(copperPlan[i].name,via.at,via.drill,via.size);}}
+  for(const pad of nativePads){const d=pad.drillWidth||pad.drill;if(pad.nativeType==='thru_hole'&&d>0){for(const {name:layer}of copperPlan)if(padOnCopper(pad,layer))pushLayerHole(layer,pad.at,d,Math.min(pad.width||0,pad.height||0));}}
   function buildCopperLayer(layer){
     if(renderedCopperLayers.has(layer))return;
     renderedCopperLayers.add(layer);
     const color=layerThreeColor(layer),placement=copperPlacement(layer),z=placement.center;
     for(const category of ['tracks','arcs']){
-    const candidates=refinedTracks.tracks.filter(item=>item.layer===layer&&(isArc(item)?'arcs':'tracks')===category),stroke=copperStrokeBatches(THREE,candidates,{world,z,thickness:placement.thickness});
+    const candidates=refinedTracks.tracks.filter(item=>item.layer===layer&&(isArc(item)?'arcs':'tracks')===category),stroke=copperStrokeBatches(THREE,candidates,{world,z,thickness:placement.thickness,holes:layerDrillHoles.get(layer)});
     if(stroke.invalid)geometryDiagnostics.push(`${layer}: invalid saved track widths or positions omitted.`);
     if(stroke.plan?.limited)geometryDiagnostics.push(`${layer}: large track caps exceed the ${stroke.plan.tolerance} mm tessellation tolerance at the 128-segment display limit.`);
     const trackMaterial=configureCopperDepth(new THREE.MeshStandardMaterial({color,...studioMaterials.copper,...copperDepthPolicy('track')}),'track');
     for(const batch of stroke.batches){const mesh=makeInstanced(groupFor(layer),batch.geometry,trackMaterial,batch.records,batch.place,viewportSceneIdentity('copper-track',layer,category+'-'+batch.part));if(mesh){visibilityRecord(mesh,category,layer);pickables.push(mesh);appearanceRecords.push({mesh,role:'tracks',layer});}}
     if(!stroke.batches.length)trackMaterial.dispose();
     }
-    const pads = nativePads.filter((item) => !padCopperAbsent(item)&&(item.layer === layer || item.layers?.includes(layer)||item.layers?.includes('*.Cu')));
-    const batches=new Map();let omittedPads=0;
-    for(const pad of pads){const key=JSON.stringify([pad.shape,pad.width,pad.height,pad.roundrectRatio,pad.drill,pad.drillShape,pad.drillWidth,pad.drillHeight,pad.drillOffset,pad.customAnchor,pad.customPrimitives]);if(!batches.has(key)){const outline=smoothPadOutline(pad);if(!outline||batches.size>=256){omittedPads++;continue;}if(outline.tessellation.limited)geometryDiagnostics.push(`${layer}: a pad contour retains validated geometry because the 0.0025 mm tolerance could not be met within hole-containment/display limits.`);batches.set(key,{outline,pads:[]});}batches.get(key).pads.push(pad);}
+    const pads = nativePads.filter(item => padOnCopper(item, layer))
+      .sort((a,b)=>Number(padHasMaskOpening(b,layer))-Number(padHasMaskOpening(a,layer)));
+    const batches=new Map(),seenLayerPads=new Set();let omittedPads=0;
+    for(const pad of pads){const exposed=padHasMaskOpening(pad,layer);const dedup=`${Math.round((pad.at?.[0]||0)*1e4)},${Math.round((pad.at?.[1]||0)*1e4)},${Math.round((pad.rotation||0)*100)},${pad.shape},${pad.width},${pad.height},${pad.drill||0}`;if(seenLayerPads.has(dedup))continue;seenLayerPads.add(dedup);const key=JSON.stringify([exposed,pad.shape,pad.width,pad.height,pad.roundrectRatio,pad.drill,pad.drillShape,pad.drillWidth,pad.drillHeight,pad.drillOffset,pad.customAnchor,pad.customPrimitives]);if(!batches.has(key)){const outline=smoothPadOutline(pad);if(!outline||batches.size>=256){omittedPads++;continue;}if(outline.tessellation.limited)geometryDiagnostics.push(`${layer}: a pad contour retains validated geometry because the 0.0025 mm tolerance could not be met within hole-containment/display limits.`);batches.set(key,{outline,exposed,pads:[]});}batches.get(key).pads.push(pad);}
     if(omittedPads)geometryDiagnostics.push(`${layer}: ${omittedPads} unsupported/ambiguous pad shapes omitted; no rectangular stand-ins were substituted.`);
-    const padMaterial=batches.size?copperCapMaterials(THREE,'pad',{color:0xffffff,...studioMaterials.copper}):null;
+    const exposedPadMaterial=batches.size?copperCapMaterials(THREE,'pad',{color:0xffffff,...studioMaterials.copper}):null;
+    const coatedPadMaterial=batches.size?copperCapMaterials(THREE,'coatedPad',{color:0xffffff,...studioMaterials.copper}):null;
+    let usedExposed=false,usedCoated=false;
     for(const [key,batch]of batches){const geometry=padExtrusion(batch.outline,placement.thickness);
+      const padMaterial=batch.exposed?exposedPadMaterial:coatedPadMaterial;
+      if(batch.exposed)usedExposed=true;else usedCoated=true;
       const padMesh=makeInstanced(groupFor(layer),geometry,padMaterial,batch.pads,(object,pad)=>{const[x,y]=world(pad.at);object.position.set(x,y,placement.base);object.rotation.z=(pad.rotation||0)*Math.PI/180;},viewportSceneIdentity('copper-pad',layer,key));
       if(padMesh){visibilityRecord(padMesh,'pads',layer);pickables.push(padMesh);appearanceRecords.push({mesh:padMesh,role:'pads',layer,pads:batch.pads});}
     }
+    if(exposedPadMaterial&&!usedExposed)exposedPadMaterial.forEach(m=>m.dispose());
+    if(coatedPadMaterial&&!usedCoated)coatedPadMaterial.forEach(m=>m.dispose());
     const zoneMaterial=configureCopperDepth(new THREE.MeshStandardMaterial({color,...studioMaterials.copper,side:THREE.DoubleSide,...copperDepthPolicy('zone')}),'zone');
     let usedZoneMaterial=false;
     for (const zone of savedZones.forLayer(layer)) {
@@ -627,7 +673,8 @@ export function mountBoard3D(container, source, options = {}) {
         if (!meshCount) throw new Error("asset has no drawable mesh");
         const pose = globalThis.KiCadRepoModels.modelPose(entry, centerX, centerY, thickness);
         const group = new THREE.Group();
-        group.position.set(...pose.position);
+        const modelClearance = (entry.footprint?.layer === 'B.Cu' ? -1 : 1) * .002;
+        group.position.set(pose.position[0], pose.position[1], pose.position[2] + modelClearance);
         group.rotation.z = pose.footprintAngle;
         const local = new THREE.Group();
         // KiCad's VRML exporter composes X/Y/Z model rotations before footprint rotation.

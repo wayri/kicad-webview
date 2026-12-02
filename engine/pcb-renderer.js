@@ -2,7 +2,7 @@
 /* Independent, read-only KiCad PCB geometry extraction. All coordinates are mm. */
 ((root) => {
   "use strict";
-  const Compatibility=root.KiCadFileCompatibility||(typeof module==="object"&&module.exports?require("./file-compatibility.js"):null);
+  const cachedCompat=(()=>{if(root.KiCadFileCompatibility)return root.KiCadFileCompatibility;try{const r=typeof module==="object"&&module.exports&&typeof require==="function"?require:null;return r?r(["./file","compatibility.js"].join("-")):null;}catch{return null;}})();
   const Worksheet=root.KiCadWorksheet||(typeof module==="object"&&module.exports?require("./worksheet.js"):null);
   const Curves=root.KiCadDesignDiff||(typeof module==="object"&&module.exports?require("./design-diff.js"):null);
   const MAX_RENDER_PRIMITIVES = Number.isSafeInteger(Curves?.MAX_RENDER_PRIMITIVES) && Curves.MAX_RENDER_PRIMITIVES > 0 ? Curves.MAX_RENDER_PRIMITIVES : 250000;
@@ -116,6 +116,7 @@
   function build(ast, path = "", options = {}) {
     const warnings = [], primitives = [];let curvePoints=0;
     if (kind(ast) !== "kicad_pcb") throw new Error("Expected a KiCad PCB AST.");
+    const Compatibility = root.KiCadFileCompatibility || cachedCompat;
     const zonePointCache = options.deferZonePoints ? createZonePointCache() : null;
     const compatibility=Compatibility?.inspect(ast);
     warnings.push(...(compatibility?.warnings||[]));
