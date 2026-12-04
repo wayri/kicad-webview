@@ -92,40 +92,61 @@ node skills/kicad-webview-live-preview/scripts/live_preview.mjs /path/to/kicad-p
 
 ## Performance Benchmarks
 
-![PCB Layout benchmark for WebView 1.2.7, KiCanvas, Huaqiu ECAD Viewer SDK and the KiCad Prism browser engine](docs/images/benchmark-1.2.7-pcb-viewers.svg)
+![Three-board PCB Layout benchmark for WebView 1.2.7, KiCanvas, Huaqiu ECAD Viewer SDK and KiCad Prism](docs/images/benchmark-1.2.7-pcb-viewers.svg)
 
-WebView opened Marble in **4.12 s**, the shortest median in this test. Huaqiu opened KERO fastest at **323 ms**. WebView took longer to make its final observed draw after zooming on both boards.
+On Marble, WebView reached the first drawing in **6.32 s** and made its final observed draw **352 ms** after the last wheel input. WebView had the shortest median startup and the longest post-wheel redraw time on this board.
 
-| Board | Viewer | Ready | Wheel p95 | Final draw |
-| --- | --- | ---: | ---: | ---: |
-| KERO Encoder (709 KiB) | WebView 1.2.7 | 362 ms | 15.4 ms | 141 ms |
-| KERO Encoder (709 KiB) | KiCanvas | 365 ms | 16.3 ms | 10 ms |
-| KERO Encoder (709 KiB) | Huaqiu SDK 0.2.6 | 323 ms | 15.1 ms | 11 ms |
-| KERO Encoder (709 KiB) | Prism browser engine | 613 ms | 16.7 ms | 15 ms |
-| Berkeley Lab Marble (42 MiB) | WebView 1.2.7 | 4.12 s | 18.3 ms | 301 ms |
-| Berkeley Lab Marble (42 MiB) | KiCanvas | 15.67 s | 14.0 ms | 10 ms |
-| Berkeley Lab Marble (42 MiB) | Huaqiu SDK 0.2.6 | 13.96 s | 16.3 ms | 9 ms |
-| Berkeley Lab Marble (42 MiB) | Prism browser engine | 5.75 s | 16.6 ms | 8 ms |
+### Load, memory and input response
 
-**Ready** includes viewer initialization, the local PCB load, and the first draw plus two animation frames. **Wheel p95** measures input to the next animation frame and reports the median p95 of three runs. **Final draw** measures elapsed time from the last wheel input to the last observed drawing call. These timings exclude GPU completion.
+| Board | Viewer | Ready | JS heap | Wheel response p95 | Final draw | Part select p50 / p95 |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| KERO Encoder | WebView 1.2.7 | 472 ms | 9.7 MiB | 64.9 ms | 192 ms | 1.4 ms / 3.1 ms |
+| KERO Encoder | KiCanvas | 538 ms | 4.8 MiB | 66.9 ms | 59 ms | â€” |
+| KERO Encoder | Huaqiu ECAD Viewer SDK | 503 ms | 7.0 MiB | 73 ms | 61 ms | â€” |
+| KERO Encoder | KiCad Prism browser engine | 777 ms | 9.0 MiB | 72.5 ms | 61 ms | â€” |
+| OLIMEX ESP32-P4-DevKit Rev D1 | WebView 1.2.7 | 580 ms | 23.6 MiB | 72.6 ms | 188 ms | 4.4 ms / 6.9 ms |
+| OLIMEX ESP32-P4-DevKit Rev D1 | KiCanvas | 966 ms | 10.2 MiB | 67.8 ms | 51 ms | â€” |
+| OLIMEX ESP32-P4-DevKit Rev D1 | Huaqiu ECAD Viewer SDK | 846 ms | 11.4 MiB | 67.6 ms | 66 ms | â€” |
+| OLIMEX ESP32-P4-DevKit Rev D1 | KiCad Prism browser engine | 909 ms | 20.6 MiB | 67.9 ms | 65 ms | â€” |
+| Berkeley Lab Marble | WebView 1.2.7 | 6.32 s | 256.4 MiB | 66.8 ms | 352 ms | 17.9 ms / 23.6 ms |
+| Berkeley Lab Marble | KiCanvas | 19.89 s | 97.3 MiB | 67.2 ms | 60 ms | â€” |
+| Berkeley Lab Marble | Huaqiu ECAD Viewer SDK | 19.74 s | 94.4 MiB | 67.2 ms | 66 ms | â€” |
+| Berkeley Lab Marble | KiCad Prism browser engine | 7.46 s | 100.2 MiB | 67.6 ms | 61 ms | â€” |
 
-All four viewers loaded identical PCB bytes with their default layers and fit. Testing used Chrome 158 with Intel Arc 140T and ANGLE D3D11 at 1280 × 760, DPR 1. Huaqiu used its interactive PCB SDK and KiCad parser. Prism used its pinned raw-PCB browser engine. The comparison covers 2D Layout. [Methodology and separate 3D tests](https://wayri.github.io/kicad-webview/docs/performance/#layout-comparison) · [All 24 trials and input checksums](https://wayri.github.io/assets/demos/webview-1.2.7-layout-benchmark.json) · [Archived 1.2.4 comparison](https://wayri.github.io/kicad-webview/#benchmarks-124)
+### Wheel and pan frame pacing
+
+| Board | Viewer | Wheel FPS | Wheel p95 / p99 | Wheel >33 ms | Pan FPS | Pan p95 / p99 | Pan >33 ms |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| KERO Encoder | WebView 1.2.7 | 30.0 | 33.6 ms / 33.7 ms | 92.36% | 30.0 | 33.6 ms / 36.4 ms | 92.42% |
+| KERO Encoder | KiCanvas | 30.0 | 33.6 ms / 33.7 ms | 93.71% | 30.0 | 33.6 ms / 34.6 ms | 95.31% |
+| KERO Encoder | Huaqiu ECAD Viewer SDK | 30.0 | 33.6 ms / 33.8 ms | 92.36% | 30.0 | 33.6 ms / 33.9 ms | 92.06% |
+| KERO Encoder | KiCad Prism browser engine | 30.0 | 33.7 ms / 33.7 ms | 94.41% | 30.0 | 33.7 ms / 33.8 ms | 93.75% |
+| OLIMEX ESP32-P4-DevKit Rev D1 | WebView 1.2.7 | 30.0 | 33.7 ms / 33.8 ms | 92.09% | 30.0 | 33.7 ms / 33.8 ms | 90.32% |
+| OLIMEX ESP32-P4-DevKit Rev D1 | KiCanvas | 30.0 | 33.6 ms / 33.7 ms | 96.48% | 30.0 | 33.7 ms / 33.7 ms | 94.23% |
+| OLIMEX ESP32-P4-DevKit Rev D1 | Huaqiu ECAD Viewer SDK | 30.0 | 33.6 ms / 33.7 ms | 94.44% | 30.0 | 33.7 ms / 33.7 ms | 91.53% |
+| OLIMEX ESP32-P4-DevKit Rev D1 | KiCad Prism browser engine | 30.0 | 33.6 ms / 33.7 ms | 91.43% | 30.0 | 33.6 ms / 33.7 ms | 94.92% |
+| Berkeley Lab Marble | WebView 1.2.7 | 30.0 | 33.6 ms / 33.7 ms | 92.03% | 30.0 | 33.6 ms / 33.8 ms | 95.24% |
+| Berkeley Lab Marble | KiCanvas | 30.0 | 33.6 ms / 33.7 ms | 93.75% | 30.0 | 33.6 ms / 33.7 ms | 93.75% |
+| Berkeley Lab Marble | Huaqiu ECAD Viewer SDK | 30.0 | 33.6 ms / 33.8 ms | 93.43% | 30.0 | 33.6 ms / 33.9 ms | 95.08% |
+| Berkeley Lab Marble | KiCad Prism browser engine | 30.0 | 33.7 ms / 33.7 ms | 91.43% | 30.0 | 33.6 ms / 33.8 ms | 92.19% |
+
+**Ready** covers viewer initialization, local PCB loading, and the first draw plus two animation frames. **Wheel response** is input-to-next-frame latency. **Final draw** is elapsed time from the last wheel input to the last observed drawing call. Frame gaps use browser animation-frame timestamps. FPS is derived from the median frame gap. Heap is one separate post-GC sample per viewer and board after load. It excludes GPU and total process memory. Part selection measures the synchronous WebView footprint UUID API call, excluding paint. Dashes indicate unmeasured values.
+
+The benchmark used three rotated trials on each board and viewer, with identical local files and each viewerâ€™s default layers and fit. In this headless run, median frame cadence clustered around 30 FPS across all four viewers. A typical 33.3 ms gap counts in the >33 ms column. GPU draw time and physical phone performance were outside this run. [Detailed method and raw trials](docs/RENDERER-COMPARISON.md#webview-127-expanded-layout-comparison) Â· [Shorter comparison and separate 3D tests](https://wayri.github.io/kicad-webview/docs/performance/) Â· [Archived 1.2.4 charts](https://wayri.github.io/kicad-webview/#benchmarks-124)
 
 ## Feature Comparison
 
-| Capability | KiCad WebView | KiCanvas | InteractiveHtmlBom | Static SVG / PNG Exports |
-| --- | :---: | :---: | :---: | :---: |
-| Embeddable JS SDK (npm + CDN + iframe) | ✅ | ✅ | ⚠️ (standalone HTML) | ✅ (static image) |
-| Schematic + PCB + Linked cross-probing | ✅ | ✅ | ⚠️ (PCB + BoM) | ❌ |
-| Interactive 3D board & translucent stackup | ✅ | ❌ | ❌ | ❌ |
-| Gerber & Excellon fabrication viewer | ✅ | ❌ | ❌ | ❌ |
-| Interactive BoM & CSV export | ✅ | ❌ | ✅ | ❌ |
-| Analysis field overlays & virtual UI controls | ✅ | ❌ | ❌ | ❌ |
-| Single-file portable offline HTML export | ✅ | ❌ | ✅ | ⚠️ (non-interactive) |
-| Stable programmatic Embed API (`v1.0`) | ✅ | ⚠️ (web component) | ❌ | ❌ |
-| License | **MPL-2.0** | MIT | MIT | N/A |
+| Capability | KiCad WebView | KiCanvas | Huaqiu ECAD Viewer | KiCad Prism |
+| --- | --- | --- | --- | --- |
+| Browser integration | JavaScript SDK, CDN, iframe | Web component | Reusable renderer packages | Self-hosted review application |
+| Interactive 2D PCB and schematic | PCB and schematics | PCB and schematics | PCB and schematics | PCB and schematics |
+| Interactive 3D | Browser-rendered board and stackup | — | Viewer for generated 3D models | 3D and stackup views in the app |
+| Gerber viewing | Browser Gerber and Excellon viewer | — | — | Gerber previews in Release Studio |
+| Bill of materials | Interactive BoM and CSV export | — | BoM in the app | BoM and design variants in the app |
+| Portable delivery | Single-file interactive HTML export | Self-hosted JS module | Renderer packages | Self-hosted deployment |
+| License | MPL-2.0 | MIT | MIT | Apache-2.0 |
 
-*Each tool fits a distinct need: KiCanvas is a clean, minimal MIT-licensed web component; InteractiveHtmlBom is purpose-built for assembly stations; KiCad WebView focuses on full-stack embeddable 2D/3D/Gerber/BoM/analysis web applications.*
+A dash means the linked documentation does not establish that capability. The performance tests cover the browser PCB engines. The feature table also includes documented features of the complete applications. [WebView API](docs/PUBLIC-API.md) · [KiCanvas embeds](https://kicanvas.org/embedding/) · [Huaqiu ECAD Viewer](https://github.com/Huaqiu-Electronics/ecad-viewer#readme) · [KiCad Prism](https://github.com/krishna-swaroop/KiCAD-Prism#readme)
 
 ## Build & Verify Locally
 

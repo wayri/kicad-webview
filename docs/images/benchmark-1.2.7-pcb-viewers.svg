@@ -1,74 +1,139 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="896" height="472" viewBox="0 0 896 472" role="img" aria-labelledby="title desc">
-  <title id="title">KiCad PCB viewer benchmark for WebView 1.2.7</title>
-  <desc id="desc">Four bar charts compare WebView, KiCanvas, Huaqiu and Prism on KERO and Marble. WebView opens Marble fastest at 4.12 seconds and has the longest time to final draw. Full data follows in the README.</desc>
-  <rect width="896" height="472" rx="12" fill="#13191e"/>
-  <g font-family="system-ui, sans-serif" fill="#e9f1f5">
-    <text x="20" y="31" font-size="22" font-weight="700">KiCad PCB viewer benchmark</text>
-    <text x="20" y="55" font-size="14" fill="#bfd1da">Three matched trials per viewer and board · Chrome 158 · Intel Arc 140T · Lower is better</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="1060" height="683" viewBox="0 0 1060 683" role="img" aria-labelledby="title desc">
+  <title id="title">KiCad PCB viewer performance on KERO, OLIMEX and Marble</title>
+  <desc id="desc">Four viewers compared by time to first drawing, wheel and pan frame pacing, post-GC JavaScript heap, and saved-part selection. Equivalent values and methodology appear in the README tables.</desc>
+  <rect width="1060" height="683" rx="12" fill="#13191e"/>
+  <g font-family="system-ui, sans-serif" fill="#f1f6fa">
+    <text x="20" y="33" font-size="24" font-weight="700">KiCad PCB viewer benchmark Â· WebView 1.2.7</text>
+    <text x="20" y="57" font-size="14" fill="#becfd9">Chrome 158 Â· Intel Arc 140T Â· identical local PCB inputs Â· three trials per viewer and board</text>
     <g transform="translate(20 75)">
-      <rect width="422" height="174" rx="8" fill="#1d262e" stroke="#46535c"/>
-      <text x="14" y="29" font-size="16" font-weight="650">KERO Encoder · Ready</text>
-      <text x="14" y="58" font-size="13" fill="#76d8bc">WebView 1.2.7</text>
-      <rect x="161" y="47" width="105.12" height="12" rx="3" fill="#76d8bc"/>
-      <text x="407" y="58" font-size="13" text-anchor="end">362 ms</text>
-      <text x="14" y="89" font-size="13" fill="#93a9ba">KiCanvas</text>
-      <rect x="161" y="78" width="105.99" height="12" rx="3" fill="#93a9ba"/>
-      <text x="407" y="89" font-size="13" text-anchor="end">365 ms</text>
-      <text x="14" y="120" font-size="13" fill="#93a9ba">Huaqiu SDK 0.2.6</text>
-      <rect x="161" y="109" width="93.79" height="12" rx="3" fill="#93a9ba"/>
-      <text x="407" y="120" font-size="13" text-anchor="end">323 ms</text>
-      <text x="14" y="151" font-size="13" fill="#93a9ba">Prism browser engine</text>
-      <rect x="161" y="140" width="178.00" height="12" rx="3" fill="#93a9ba"/>
-      <text x="407" y="151" font-size="13" text-anchor="end">613 ms</text>
+      <rect width="1020" height="177" rx="9" fill="#1d262e" stroke="#44535e" />
+      <text x="14" y="25" font-size="17" font-weight="700">KERO Encoder Â· 0.69 MiB</text>
+      <text x="14" y="52" font-size="13" fill="#bfced7" text-anchor="start">Viewer</text>
+      <text x="225" y="52" font-size="13" fill="#bfced7" text-anchor="start">Ready</text>
+      <text x="470" y="52" font-size="13" fill="#bfced7" text-anchor="end">Wheel p95 / p99</text>
+      <text x="635" y="52" font-size="13" fill="#bfced7" text-anchor="end">Pan p95 / p99</text>
+      <text x="768" y="52" font-size="13" fill="#bfced7" text-anchor="end">Wheel &gt;33 ms</text>
+      <text x="887" y="52" font-size="13" fill="#bfced7" text-anchor="end">JS heap</text>
+      <text x="1005" y="52" font-size="13" fill="#bfced7" text-anchor="end">Part p50</text>
+      <text x="14" y="76" font-size="14" fill="#83e2c6">WebView 1.2.7</text>
+      <rect x="152" y="66" width="40.7" height="10" rx="2" fill="#78d3ba" />
+      <text x="225" y="76" font-size="13" fill="#83e2c6" text-anchor="start">472 ms</text>
+      <text x="470" y="76" font-size="13" fill="#83e2c6" text-anchor="end">33.6 / 33.7 ms</text>
+      <text x="635" y="76" font-size="13" fill="#83e2c6" text-anchor="end">33.6 / 36.4 ms</text>
+      <text x="768" y="76" font-size="13" fill="#83e2c6" text-anchor="end">92.36%</text>
+      <text x="887" y="76" font-size="13" fill="#83e2c6" text-anchor="end">9.7 MiB</text>
+      <text x="1005" y="76" font-size="13" fill="#83e2c6" text-anchor="end">1.4 ms</text>
+      <text x="14" y="102" font-size="14" fill="#d4e2eb">KiCanvas</text>
+      <rect x="152" y="92" width="46.39" height="10" rx="2" fill="#879eaf" />
+      <text x="225" y="102" font-size="13" fill="#d4e2eb" text-anchor="start">538 ms</text>
+      <text x="470" y="102" font-size="13" fill="#d4e2eb" text-anchor="end">33.6 / 33.7 ms</text>
+      <text x="635" y="102" font-size="13" fill="#d4e2eb" text-anchor="end">33.6 / 34.6 ms</text>
+      <text x="768" y="102" font-size="13" fill="#d4e2eb" text-anchor="end">93.71%</text>
+      <text x="887" y="102" font-size="13" fill="#d4e2eb" text-anchor="end">4.8 MiB</text>
+      <text x="1005" y="102" font-size="13" fill="#d4e2eb" text-anchor="end">â€”</text>
+      <text x="14" y="128" font-size="14" fill="#d4e2eb">Huaqiu ECAD Viewer</text>
+      <rect x="152" y="118" width="43.37" height="10" rx="2" fill="#879eaf" />
+      <text x="225" y="128" font-size="13" fill="#d4e2eb" text-anchor="start">503 ms</text>
+      <text x="470" y="128" font-size="13" fill="#d4e2eb" text-anchor="end">33.6 / 33.8 ms</text>
+      <text x="635" y="128" font-size="13" fill="#d4e2eb" text-anchor="end">33.6 / 33.9 ms</text>
+      <text x="768" y="128" font-size="13" fill="#d4e2eb" text-anchor="end">92.36%</text>
+      <text x="887" y="128" font-size="13" fill="#d4e2eb" text-anchor="end">7.0 MiB</text>
+      <text x="1005" y="128" font-size="13" fill="#d4e2eb" text-anchor="end">â€”</text>
+      <text x="14" y="154" font-size="14" fill="#d4e2eb">KiCad Prism</text>
+      <rect x="152" y="144" width="67.0" height="10" rx="2" fill="#879eaf" />
+      <text x="225" y="154" font-size="13" fill="#d4e2eb" text-anchor="start">777 ms</text>
+      <text x="470" y="154" font-size="13" fill="#d4e2eb" text-anchor="end">33.7 / 33.7 ms</text>
+      <text x="635" y="154" font-size="13" fill="#d4e2eb" text-anchor="end">33.7 / 33.8 ms</text>
+      <text x="768" y="154" font-size="13" fill="#d4e2eb" text-anchor="end">94.41%</text>
+      <text x="887" y="154" font-size="13" fill="#d4e2eb" text-anchor="end">9.0 MiB</text>
+      <text x="1005" y="154" font-size="13" fill="#d4e2eb" text-anchor="end">â€”</text>
     </g>
-    <g transform="translate(454 75)">
-      <rect width="422" height="174" rx="8" fill="#1d262e" stroke="#46535c"/>
-      <text x="14" y="29" font-size="16" font-weight="650">Marble · Ready</text>
-      <text x="14" y="58" font-size="13" fill="#76d8bc">WebView 1.2.7</text>
-      <rect x="161" y="47" width="46.83" height="12" rx="3" fill="#76d8bc"/>
-      <text x="407" y="58" font-size="13" text-anchor="end">4.12 s</text>
-      <text x="14" y="89" font-size="13" fill="#93a9ba">KiCanvas</text>
-      <rect x="161" y="78" width="178.00" height="12" rx="3" fill="#93a9ba"/>
-      <text x="407" y="89" font-size="13" text-anchor="end">15.67 s</text>
-      <text x="14" y="120" font-size="13" fill="#93a9ba">Huaqiu SDK 0.2.6</text>
-      <rect x="161" y="109" width="158.57" height="12" rx="3" fill="#93a9ba"/>
-      <text x="407" y="120" font-size="13" text-anchor="end">13.96 s</text>
-      <text x="14" y="151" font-size="13" fill="#93a9ba">Prism browser engine</text>
-      <rect x="161" y="140" width="65.37" height="12" rx="3" fill="#93a9ba"/>
-      <text x="407" y="151" font-size="13" text-anchor="end">5.75 s</text>
+    <g transform="translate(20 265)">
+      <rect width="1020" height="177" rx="9" fill="#1d262e" stroke="#44535e" />
+      <text x="14" y="25" font-size="17" font-weight="700">OLIMEX ESP32-P4-DevKit Rev D1 Â· 3.02 MiB</text>
+      <text x="14" y="52" font-size="13" fill="#bfced7" text-anchor="start">Viewer</text>
+      <text x="225" y="52" font-size="13" fill="#bfced7" text-anchor="start">Ready</text>
+      <text x="470" y="52" font-size="13" fill="#bfced7" text-anchor="end">Wheel p95 / p99</text>
+      <text x="635" y="52" font-size="13" fill="#bfced7" text-anchor="end">Pan p95 / p99</text>
+      <text x="768" y="52" font-size="13" fill="#bfced7" text-anchor="end">Wheel &gt;33 ms</text>
+      <text x="887" y="52" font-size="13" fill="#bfced7" text-anchor="end">JS heap</text>
+      <text x="1005" y="52" font-size="13" fill="#bfced7" text-anchor="end">Part p50</text>
+      <text x="14" y="76" font-size="14" fill="#83e2c6">WebView 1.2.7</text>
+      <rect x="152" y="66" width="40.23" height="10" rx="2" fill="#78d3ba" />
+      <text x="225" y="76" font-size="13" fill="#83e2c6" text-anchor="start">580 ms</text>
+      <text x="470" y="76" font-size="13" fill="#83e2c6" text-anchor="end">33.7 / 33.8 ms</text>
+      <text x="635" y="76" font-size="13" fill="#83e2c6" text-anchor="end">33.7 / 33.8 ms</text>
+      <text x="768" y="76" font-size="13" fill="#83e2c6" text-anchor="end">92.09%</text>
+      <text x="887" y="76" font-size="13" fill="#83e2c6" text-anchor="end">23.6 MiB</text>
+      <text x="1005" y="76" font-size="13" fill="#83e2c6" text-anchor="end">4.4 ms</text>
+      <text x="14" y="102" font-size="14" fill="#d4e2eb">KiCanvas</text>
+      <rect x="152" y="92" width="67.0" height="10" rx="2" fill="#879eaf" />
+      <text x="225" y="102" font-size="13" fill="#d4e2eb" text-anchor="start">966 ms</text>
+      <text x="470" y="102" font-size="13" fill="#d4e2eb" text-anchor="end">33.6 / 33.7 ms</text>
+      <text x="635" y="102" font-size="13" fill="#d4e2eb" text-anchor="end">33.7 / 33.7 ms</text>
+      <text x="768" y="102" font-size="13" fill="#d4e2eb" text-anchor="end">96.48%</text>
+      <text x="887" y="102" font-size="13" fill="#d4e2eb" text-anchor="end">10.2 MiB</text>
+      <text x="1005" y="102" font-size="13" fill="#d4e2eb" text-anchor="end">â€”</text>
+      <text x="14" y="128" font-size="14" fill="#d4e2eb">Huaqiu ECAD Viewer</text>
+      <rect x="152" y="118" width="58.68" height="10" rx="2" fill="#879eaf" />
+      <text x="225" y="128" font-size="13" fill="#d4e2eb" text-anchor="start">846 ms</text>
+      <text x="470" y="128" font-size="13" fill="#d4e2eb" text-anchor="end">33.6 / 33.7 ms</text>
+      <text x="635" y="128" font-size="13" fill="#d4e2eb" text-anchor="end">33.7 / 33.7 ms</text>
+      <text x="768" y="128" font-size="13" fill="#d4e2eb" text-anchor="end">94.44%</text>
+      <text x="887" y="128" font-size="13" fill="#d4e2eb" text-anchor="end">11.4 MiB</text>
+      <text x="1005" y="128" font-size="13" fill="#d4e2eb" text-anchor="end">â€”</text>
+      <text x="14" y="154" font-size="14" fill="#d4e2eb">KiCad Prism</text>
+      <rect x="152" y="144" width="63.05" height="10" rx="2" fill="#879eaf" />
+      <text x="225" y="154" font-size="13" fill="#d4e2eb" text-anchor="start">909 ms</text>
+      <text x="470" y="154" font-size="13" fill="#d4e2eb" text-anchor="end">33.6 / 33.7 ms</text>
+      <text x="635" y="154" font-size="13" fill="#d4e2eb" text-anchor="end">33.6 / 33.7 ms</text>
+      <text x="768" y="154" font-size="13" fill="#d4e2eb" text-anchor="end">91.43%</text>
+      <text x="887" y="154" font-size="13" fill="#d4e2eb" text-anchor="end">20.6 MiB</text>
+      <text x="1005" y="154" font-size="13" fill="#d4e2eb" text-anchor="end">â€”</text>
     </g>
-    <g transform="translate(20 259)">
-      <rect width="422" height="174" rx="8" fill="#1d262e" stroke="#46535c"/>
-      <text x="14" y="29" font-size="16" font-weight="650">Marble · Wheel p95</text>
-      <text x="14" y="58" font-size="13" fill="#76d8bc">WebView 1.2.7</text>
-      <rect x="161" y="47" width="178.00" height="12" rx="3" fill="#76d8bc"/>
-      <text x="407" y="58" font-size="13" text-anchor="end">18.3 ms</text>
-      <text x="14" y="89" font-size="13" fill="#93a9ba">KiCanvas</text>
-      <rect x="161" y="78" width="136.17" height="12" rx="3" fill="#93a9ba"/>
-      <text x="407" y="89" font-size="13" text-anchor="end">14.0 ms</text>
-      <text x="14" y="120" font-size="13" fill="#93a9ba">Huaqiu SDK 0.2.6</text>
-      <rect x="161" y="109" width="158.55" height="12" rx="3" fill="#93a9ba"/>
-      <text x="407" y="120" font-size="13" text-anchor="end">16.3 ms</text>
-      <text x="14" y="151" font-size="13" fill="#93a9ba">Prism browser engine</text>
-      <rect x="161" y="140" width="161.46" height="12" rx="3" fill="#93a9ba"/>
-      <text x="407" y="151" font-size="13" text-anchor="end">16.6 ms</text>
+    <g transform="translate(20 455)">
+      <rect width="1020" height="177" rx="9" fill="#1d262e" stroke="#44535e" />
+      <text x="14" y="25" font-size="17" font-weight="700">Berkeley Lab Marble Â· 42.02 MiB</text>
+      <text x="14" y="52" font-size="13" fill="#bfced7" text-anchor="start">Viewer</text>
+      <text x="225" y="52" font-size="13" fill="#bfced7" text-anchor="start">Ready</text>
+      <text x="470" y="52" font-size="13" fill="#bfced7" text-anchor="end">Wheel p95 / p99</text>
+      <text x="635" y="52" font-size="13" fill="#bfced7" text-anchor="end">Pan p95 / p99</text>
+      <text x="768" y="52" font-size="13" fill="#bfced7" text-anchor="end">Wheel &gt;33 ms</text>
+      <text x="887" y="52" font-size="13" fill="#bfced7" text-anchor="end">JS heap</text>
+      <text x="1005" y="52" font-size="13" fill="#bfced7" text-anchor="end">Part p50</text>
+      <text x="14" y="76" font-size="14" fill="#83e2c6">WebView 1.2.7</text>
+      <rect x="152" y="66" width="21.29" height="10" rx="2" fill="#78d3ba" />
+      <text x="225" y="76" font-size="13" fill="#83e2c6" text-anchor="start">6.32 s</text>
+      <text x="470" y="76" font-size="13" fill="#83e2c6" text-anchor="end">33.6 / 33.7 ms</text>
+      <text x="635" y="76" font-size="13" fill="#83e2c6" text-anchor="end">33.6 / 33.8 ms</text>
+      <text x="768" y="76" font-size="13" fill="#83e2c6" text-anchor="end">92.03%</text>
+      <text x="887" y="76" font-size="13" fill="#83e2c6" text-anchor="end">256.4 MiB</text>
+      <text x="1005" y="76" font-size="13" fill="#83e2c6" text-anchor="end">17.9 ms</text>
+      <text x="14" y="102" font-size="14" fill="#d4e2eb">KiCanvas</text>
+      <rect x="152" y="92" width="67.0" height="10" rx="2" fill="#879eaf" />
+      <text x="225" y="102" font-size="13" fill="#d4e2eb" text-anchor="start">19.89 s</text>
+      <text x="470" y="102" font-size="13" fill="#d4e2eb" text-anchor="end">33.6 / 33.7 ms</text>
+      <text x="635" y="102" font-size="13" fill="#d4e2eb" text-anchor="end">33.6 / 33.7 ms</text>
+      <text x="768" y="102" font-size="13" fill="#d4e2eb" text-anchor="end">93.75%</text>
+      <text x="887" y="102" font-size="13" fill="#d4e2eb" text-anchor="end">97.3 MiB</text>
+      <text x="1005" y="102" font-size="13" fill="#d4e2eb" text-anchor="end">â€”</text>
+      <text x="14" y="128" font-size="14" fill="#d4e2eb">Huaqiu ECAD Viewer</text>
+      <rect x="152" y="118" width="66.51" height="10" rx="2" fill="#879eaf" />
+      <text x="225" y="128" font-size="13" fill="#d4e2eb" text-anchor="start">19.74 s</text>
+      <text x="470" y="128" font-size="13" fill="#d4e2eb" text-anchor="end">33.6 / 33.8 ms</text>
+      <text x="635" y="128" font-size="13" fill="#d4e2eb" text-anchor="end">33.6 / 33.9 ms</text>
+      <text x="768" y="128" font-size="13" fill="#d4e2eb" text-anchor="end">93.43%</text>
+      <text x="887" y="128" font-size="13" fill="#d4e2eb" text-anchor="end">94.4 MiB</text>
+      <text x="1005" y="128" font-size="13" fill="#d4e2eb" text-anchor="end">â€”</text>
+      <text x="14" y="154" font-size="14" fill="#d4e2eb">KiCad Prism</text>
+      <rect x="152" y="144" width="25.13" height="10" rx="2" fill="#879eaf" />
+      <text x="225" y="154" font-size="13" fill="#d4e2eb" text-anchor="start">7.46 s</text>
+      <text x="470" y="154" font-size="13" fill="#d4e2eb" text-anchor="end">33.7 / 33.7 ms</text>
+      <text x="635" y="154" font-size="13" fill="#d4e2eb" text-anchor="end">33.6 / 33.8 ms</text>
+      <text x="768" y="154" font-size="13" fill="#d4e2eb" text-anchor="end">91.43%</text>
+      <text x="887" y="154" font-size="13" fill="#d4e2eb" text-anchor="end">100.2 MiB</text>
+      <text x="1005" y="154" font-size="13" fill="#d4e2eb" text-anchor="end">â€”</text>
     </g>
-    <g transform="translate(454 259)">
-      <rect width="422" height="174" rx="8" fill="#1d262e" stroke="#46535c"/>
-      <text x="14" y="29" font-size="16" font-weight="650">Marble · Final observed draw</text>
-      <text x="14" y="58" font-size="13" fill="#76d8bc">WebView 1.2.7</text>
-      <rect x="161" y="47" width="178.00" height="12" rx="3" fill="#76d8bc"/>
-      <text x="407" y="58" font-size="13" text-anchor="end">301 ms</text>
-      <text x="14" y="89" font-size="13" fill="#93a9ba">KiCanvas</text>
-      <rect x="161" y="78" width="5.91" height="12" rx="3" fill="#93a9ba"/>
-      <text x="407" y="89" font-size="13" text-anchor="end">10 ms</text>
-      <text x="14" y="120" font-size="13" fill="#93a9ba">Huaqiu SDK 0.2.6</text>
-      <rect x="161" y="109" width="5.32" height="12" rx="3" fill="#93a9ba"/>
-      <text x="407" y="120" font-size="13" text-anchor="end">9 ms</text>
-      <text x="14" y="151" font-size="13" fill="#93a9ba">Prism browser engine</text>
-      <rect x="161" y="140" width="4.73" height="12" rx="3" fill="#93a9ba"/>
-      <text x="407" y="151" font-size="13" text-anchor="end">8 ms</text>
-    </g>
-    <text x="20" y="455" font-size="13" fill="#bfd1da">PCB Layout · Identical local files · Default layers per viewer · December 2026</text>
+    <text x="20" y="666" font-size="13" fill="#becfd9">Browser frame gaps Â· post-GC JavaScript heap Â· synchronous WebView part selection Â· December 2026</text>
   </g>
 </svg>
