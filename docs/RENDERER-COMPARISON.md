@@ -1,6 +1,6 @@
 # Browser renderer comparison
 
-Measured on 2026-12-04 using one headless Chrome tab, SwiftShader, and identical public KiCad PCB bytes served over loopback. The desktop viewport was 1280 × 760 at DPR 1. The narrow run used a 390 × 760 emulated viewport and the same wheel input. The board inputs were the bundled KERO Encoder PCB and the 44,059,775-byte Berkeley Lab Marble PCB at `a426777d92c0f22a546d4740b419a3937e0c1f90`.
+Measured using one headless Chrome tab, SwiftShader, and identical public KiCad PCB bytes served over loopback. The desktop viewport was 1280 × 760 at DPR 1. The narrow run used a 390 × 760 emulated viewport and the same wheel input. The board inputs were the bundled KERO Encoder PCB and the 44,059,775-byte Berkeley Lab Marble PCB at `a426777d92c0f22a546d4740b419a3937e0c1f90`.
 
 Each row is one exploratory pass. Ready includes the browser module, local board load and first rendered frames. The wheel column measures trusted wheel event to the next animation frame, including event scheduling. Last draw measures the last observable main-thread draw after the final wheel event in the observation window. GPU completion is outside this instrumentation. Heap is a single post-gesture JavaScript heap sample from a reused tab. It can include retained data from an earlier navigation. Peak process and GPU memory require separate measurements. Each engine used its own default layer set and fit policy.
 
@@ -116,7 +116,7 @@ node scripts/benchmark-motion-fallback.cjs
 
 ## WebView 1.2.7 expanded Layout comparison
 
-This December 5, 2026 run adds OLIMEX and separate wheel and pan measurements to the hardware PCB comparison. One Chrome 158.0.8127.107 headless tab on Intel Arc 140T (ANGLE D3D11) ran at 1280 × 760 and DPR 1. Each browser engine used the same exact local KiCad PCB within each board group, its own default layers and fit, and disabled HTTP caching. The four engines ran in rotated order over three trials per board. The [36 individual trials and input hashes](benchmarks/webview-1.2.7-layout.json) identify the exact release and engine assets.
+The WebView 1.2.7 run adds OLIMEX and separate wheel and pan measurements to the hardware PCB comparison. One Chrome 158.0.8127.107 headless tab on Intel Arc 140T (ANGLE D3D11) ran at 1280 × 760 and DPR 1. Each browser engine used the same exact local KiCad PCB within each board group, its own default layers and fit, and disabled HTTP caching. The four engines ran in rotated order over three trials per board. The [36 individual trials and input hashes](benchmarks/webview-1.2.7-layout.json) identify the exact release and engine assets.
 
 - **Workload.** 48 alternating ±32 px wheel inputs at the same viewport anchor per run, then 32 pan move events across an 80 px out-and-back drag using each engine's pan button. The driver waited 28 ms between input submissions, in addition to dispatch time. Draw activity was checked in both phases.
 - **Ready and response.** Ready starts before the engine import and ends after the first drawing and two animation frames. Wheel response uses the trusted event timestamp to the next animation-frame callback. The final draw observer keys off drawing calls on a connected drawing surface, within 750 ms after wheel submissions stop. It includes any settle delay.

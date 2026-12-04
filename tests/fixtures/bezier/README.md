@@ -1,7 +1,7 @@
 # Native Bezier references
 
 These synthetic fixtures and SVG references were exported with installed
-KiCad CLI **10.0.6** on 2026-11-03. The native exports were retained without
+KiCad CLI **10.0.6**. The native exports were retained without
 editing their drawing geometry. No user board or schematic was changed.
 
 PCB command:

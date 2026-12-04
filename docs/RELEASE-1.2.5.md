@@ -1,7 +1,5 @@
 # KiCad WebView 1.2.5
 
-Released 2026-12-02.
-
 ## Highlights
 - **Unified Top-Bar Camera Controls & Redesigned 24×24 CAD Vector Icons:** Grouped top-bar camera cluster (`Zoom −`, `Zoom +`, `Rotate ↺`, `Rotate ↻`, `Flip`, `Fit`) alongside crisp 24×24 geometric stroke icons (`1.75px` stroke, round joins) across `KiCadViewer`, `ProjectViewer`, and `ProjectSheetBrowser`.
 - **Cross-Selection Between Schematic & PCB Layout (Nets + Multi-Instance Subsheets):** Bi-directional net and component cross-probing in `ProjectViewer` and `linkViewers(..., { crossDomainNets: true })`, including exact `schematicPath` disambiguation for multi-instance subsheet footprints and automatic subsheet switching when selecting a subsheet footprint on the PCB.

@@ -1,6 +1,6 @@
 # Next stability update: validation scope
 
-Unreleased source, checked 19 November 2026. Publication and live-site/CDN deployment remain paused. Published 1.0.0 assets were not overwritten.
+Unreleased source validation. Publication and live-site/CDN deployment remain paused. Published 1.0.0 assets were not overwritten.
 
 ## Automated checks
 

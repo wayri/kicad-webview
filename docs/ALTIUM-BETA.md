@@ -102,7 +102,7 @@ for those acceptance checks before describing this as production support.
 
 ## References and licensing
 
-Integration contract checked 2026-11-04 against Altium's official documentation:
+Integration contract checked against Altium's official documentation:
 
 - [Standalone Viewer: embedding and customization](https://www.altium.com/documentation/altium-365/viewers/standalone-viewer?version=7.2)
 - [Developer Center: Embeddable Viewer](https://www.altium.com/documentation/altium-developer-center/altium-365/embeddable-viewer?version=7.0)

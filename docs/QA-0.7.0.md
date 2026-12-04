@@ -1,4 +1,4 @@
-# 0.7.0 validation — 15 November 2026
+# 0.7.0 validation
 
 The final source gate passed **555 tests**, with no failures or skips. Pinned
 esbuild 0.25.12 / Three.js 0.171.0 built 3D, ESM, classic-script and lite bundles;

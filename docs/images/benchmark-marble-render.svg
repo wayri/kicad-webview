@@ -142,6 +142,6 @@
       <text x="855" y="180" font-size="13" fill="#d4e2eb" text-anchor="end">100.2 MiB</text>
       <text x="1005" y="180" font-size="13" fill="#d4e2eb" text-anchor="end">2139.3 MiB</text>
     </g>
-    <text x="20" y="720" font-size="13" fill="#becfd9">* Sampled peak working set across Chrome processes · WebGL draw queries · December 2026</text>
+    <text x="20" y="720" font-size="13" fill="#becfd9">* Sampled peak working set across Chrome processes · WebGL draw queries</text>
   </g>
 </svg>
