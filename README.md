@@ -90,28 +90,26 @@ node skills/kicad-webview-live-preview/scripts/live_preview.mjs /path/to/kicad-p
 - **Interactive previews & demos:** Switch between **PCB**, **Schematic**, and **3D** in one click, or bundle a portable offline HTML demo for PRs and reviews.
 - **Localhost-only & zero-dependency:** Runs on `127.0.0.1` with Node.js 22+ and never uploads private designs. See [skills/kicad-webview-live-preview/SKILL.md](skills/kicad-webview-live-preview/SKILL.md).
 
-## Performance Benchmarks (`v1.2.4` WebGL2 vs. KiCanvas)
+## Performance Benchmarks
 
-See the [current renderer comparison](docs/RENDERER-COMPARISON.md) for same-board KERO and Marble results against KiCanvas, Huaqiu ECAD Renderer, and the pinned Prism engine.
+![PCB Layout benchmark for WebView 1.2.7, KiCanvas, Huaqiu ECAD Viewer SDK and the KiCad Prism browser engine](docs/images/benchmark-1.2.7-pcb-viewers.svg)
 
+WebView opened Marble in **4.12 s**, the shortest median in this test. Huaqiu opened KERO fastest at **323 ms**. WebView took longer to make its final observed draw after zooming on both boards.
 
-![KiCad WebView v1.2.4 vs KiCanvas Pan, Zoom, Memory and Cross-Selection Benchmarks](docs/images/benchmark-1.2.4-kicanvas.svg)
+| Board | Viewer | Ready | Wheel p95 | Final draw |
+| --- | --- | ---: | ---: | ---: |
+| KERO Encoder (709 KiB) | WebView 1.2.7 | 362 ms | 15.4 ms | 141 ms |
+| KERO Encoder (709 KiB) | KiCanvas | 365 ms | 16.3 ms | 10 ms |
+| KERO Encoder (709 KiB) | Huaqiu SDK 0.2.6 | 323 ms | 15.1 ms | 11 ms |
+| KERO Encoder (709 KiB) | Prism browser engine | 613 ms | 16.7 ms | 15 ms |
+| Berkeley Lab Marble (42 MiB) | WebView 1.2.7 | 4.12 s | 18.3 ms | 301 ms |
+| Berkeley Lab Marble (42 MiB) | KiCanvas | 15.67 s | 14.0 ms | 10 ms |
+| Berkeley Lab Marble (42 MiB) | Huaqiu SDK 0.2.6 | 13.96 s | 16.3 ms | 9 ms |
+| Berkeley Lab Marble (42 MiB) | Prism browser engine | 5.75 s | 16.6 ms | 8 ms |
 
-Instanced Analytic-SDF + Stencil WebGL2 2D rendering (`src/webgl2-2d.mjs`) and `O(1)` indexed selection measured in Microsoft Edge (`1600×960`, `deviceScaleFactor=1`) via CDP over a 3-second pan + wheel-zoom sweep (`requestAnimationFrame` deltas):
+**Ready** includes viewer initialization, the local PCB load, and the first draw plus two animation frames. **Wheel p95** measures input to the next animation frame and reports the median p95 of three runs. **Final draw** measures elapsed time from the last wheel input to the last observed drawing call. These timings exclude GPU completion.
 
-| Board | Viewer / Build | Cold Load | Median FPS | p95 / p99 Frame | Jank (>33 ms) | Cross-Select | JS Heap |
-| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| **wayri/KERO** (726 KB PCB) | Previous baseline | — | 30.12 FPS | 57.61 ms / — | 51.96% | — | 105.21 MB |
-| **wayri/KERO** (726 KB PCB) | **KiCad WebView `v1.2.4` (WebGL2)** | **0.16 s** | **59.88 FPS** *(120.5 @120Hz)* | **16.80 / 17.00 ms** *(8.6 ms @120Hz)* | **0.00%** | **0.27 ms** | **10.76 MB** |
-| **wayri/KERO** (726 KB PCB) | KiCanvas (`kicanvas.org`, 2D WebGL2) | — | 59.88 FPS | 17.20 / 17.40 ms | 0.00% | — | 9.12 MB |
-| **OLIMEX/ESP32-P4-DevKit** (3.17 MB) | WebGL 1.5× overscan | — | 59.88 FPS | 156.82 / 266.69 ms | 8.41% | — | 32.23 MB |
-| **OLIMEX/ESP32-P4-DevKit** (3.17 MB) | **KiCad WebView `v1.2.4` (WebGL2)** | **0.33 s** | **59.88 FPS** *(120.5 @120Hz)* | **16.80 / 17.00 ms** | **0.56%** *(0% @120Hz)* | **1.73 ms** | **21.45 MB** |
-| **OLIMEX/ESP32-P4-DevKit** (3.17 MB) | KiCanvas (`kicanvas.org`, 2D WebGL2) | — | 59.88 FPS | 16.80 / 16.90 ms | 0.00% | — | 38.37 MB |
-| **BerkeleyLab/Marble** (42 MB, 205k prims) | Unbatched baseline | — | — | 66.60 ms / — | 22.27% | — | — |
-| **BerkeleyLab/Marble** (42 MB, 205k prims) | **KiCad WebView `v1.2.4` (WebGL2)** | **2.08 s local** *(8.23 s remote)* | **59.88 FPS** *(119.1 @120Hz)* | **16.80 / 33.30 ms** | **1.69%** | **5.10 ms** | **211.54 MB** |
-| **BerkeleyLab/Marble** (42 MB, 205k prims) | KiCanvas (`kicanvas.org`, 2D WebGL2) | 12.42 s remote | 59.88 FPS | 17.00 / 17.40 ms | 0.00% | — | 152.42 MB |
-
-*Measured live in Microsoft Edge CDP (`1600×960`, DPR 1). Instanced WebGL2 SDF + stencil zone rendering (`0.5–3.0 ms` median GPU draw) and `O(1)` `R8` GPU selection masks give `v1.2.4` `0.00%` jank on KERO, `44%` lower JS heap than `kicanvas.org` on ESP32-P4 (`21.45 MB` vs `38.37 MB`), `2.08 s` local load (`8.23 s` remote vs `12.42 s` KiCanvas) on the 42 MB / 205k-primitive Marble PCB, and `0.27–5.10 ms` cross-selection while keeping `dist/lite` at `348.7 KB` raw (`121.3 KB` gzip) and supporting interactive 3D, Gerbers/Excellon, BoM, WayriCAD overlays, and offline HTML export ([details](docs/LARGE-PROJECT-VALIDATION.md)).*
+All four viewers loaded identical PCB bytes with their default layers and fit. Testing used Chrome 158 with Intel Arc 140T and ANGLE D3D11 at 1280 × 760, DPR 1. Huaqiu used its interactive PCB SDK and KiCad parser. Prism used its pinned raw-PCB browser engine. The comparison covers 2D Layout. [Methodology and separate 3D tests](https://wayri.github.io/kicad-webview/docs/performance/#layout-comparison) · [All 24 trials and input checksums](https://wayri.github.io/assets/demos/webview-1.2.7-layout-benchmark.json) · [Archived 1.2.4 comparison](https://wayri.github.io/kicad-webview/#benchmarks-124)
 
 ## Feature Comparison
 

@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="896" height="472" viewBox="0 0 896 472" role="img" aria-labelledby="title desc">
+  <title id="title">KiCad PCB viewer benchmark for WebView 1.2.7</title>
+  <desc id="desc">Four bar charts compare WebView, KiCanvas, Huaqiu and Prism on KERO and Marble. WebView opens Marble fastest at 4.12 seconds and has the longest time to final draw. Full data follows in the README.</desc>
+  <rect width="896" height="472" rx="12" fill="#13191e"/>
+  <g font-family="system-ui, sans-serif" fill="#e9f1f5">
+    <text x="20" y="31" font-size="22" font-weight="700">KiCad PCB viewer benchmark</text>
+    <text x="20" y="55" font-size="14" fill="#bfd1da">Three matched trials per viewer and board · Chrome 158 · Intel Arc 140T · Lower is better</text>
+    <g transform="translate(20 75)">
+      <rect width="422" height="174" rx="8" fill="#1d262e" stroke="#46535c"/>
+      <text x="14" y="29" font-size="16" font-weight="650">KERO Encoder · Ready</text>
+      <text x="14" y="58" font-size="13" fill="#76d8bc">WebView 1.2.7</text>
+      <rect x="161" y="47" width="105.12" height="12" rx="3" fill="#76d8bc"/>
+      <text x="407" y="58" font-size="13" text-anchor="end">362 ms</text>
+      <text x="14" y="89" font-size="13" fill="#93a9ba">KiCanvas</text>
+      <rect x="161" y="78" width="105.99" height="12" rx="3" fill="#93a9ba"/>
+      <text x="407" y="89" font-size="13" text-anchor="end">365 ms</text>
+      <text x="14" y="120" font-size="13" fill="#93a9ba">Huaqiu SDK 0.2.6</text>
+      <rect x="161" y="109" width="93.79" height="12" rx="3" fill="#93a9ba"/>
+      <text x="407" y="120" font-size="13" text-anchor="end">323 ms</text>
+      <text x="14" y="151" font-size="13" fill="#93a9ba">Prism browser engine</text>
+      <rect x="161" y="140" width="178.00" height="12" rx="3" fill="#93a9ba"/>
+      <text x="407" y="151" font-size="13" text-anchor="end">613 ms</text>
+    </g>
+    <g transform="translate(454 75)">
+      <rect width="422" height="174" rx="8" fill="#1d262e" stroke="#46535c"/>
+      <text x="14" y="29" font-size="16" font-weight="650">Marble · Ready</text>
+      <text x="14" y="58" font-size="13" fill="#76d8bc">WebView 1.2.7</text>
+      <rect x="161" y="47" width="46.83" height="12" rx="3" fill="#76d8bc"/>
+      <text x="407" y="58" font-size="13" text-anchor="end">4.12 s</text>
+      <text x="14" y="89" font-size="13" fill="#93a9ba">KiCanvas</text>
+      <rect x="161" y="78" width="178.00" height="12" rx="3" fill="#93a9ba"/>
+      <text x="407" y="89" font-size="13" text-anchor="end">15.67 s</text>
+      <text x="14" y="120" font-size="13" fill="#93a9ba">Huaqiu SDK 0.2.6</text>
+      <rect x="161" y="109" width="158.57" height="12" rx="3" fill="#93a9ba"/>
+      <text x="407" y="120" font-size="13" text-anchor="end">13.96 s</text>
+      <text x="14" y="151" font-size="13" fill="#93a9ba">Prism browser engine</text>
+      <rect x="161" y="140" width="65.37" height="12" rx="3" fill="#93a9ba"/>
+      <text x="407" y="151" font-size="13" text-anchor="end">5.75 s</text>
+    </g>
+    <g transform="translate(20 259)">
+      <rect width="422" height="174" rx="8" fill="#1d262e" stroke="#46535c"/>
+      <text x="14" y="29" font-size="16" font-weight="650">Marble · Wheel p95</text>
+      <text x="14" y="58" font-size="13" fill="#76d8bc">WebView 1.2.7</text>
+      <rect x="161" y="47" width="178.00" height="12" rx="3" fill="#76d8bc"/>
+      <text x="407" y="58" font-size="13" text-anchor="end">18.3 ms</text>
+      <text x="14" y="89" font-size="13" fill="#93a9ba">KiCanvas</text>
+      <rect x="161" y="78" width="136.17" height="12" rx="3" fill="#93a9ba"/>
+      <text x="407" y="89" font-size="13" text-anchor="end">14.0 ms</text>
+      <text x="14" y="120" font-size="13" fill="#93a9ba">Huaqiu SDK 0.2.6</text>
+      <rect x="161" y="109" width="158.55" height="12" rx="3" fill="#93a9ba"/>
+      <text x="407" y="120" font-size="13" text-anchor="end">16.3 ms</text>
+      <text x="14" y="151" font-size="13" fill="#93a9ba">Prism browser engine</text>
+      <rect x="161" y="140" width="161.46" height="12" rx="3" fill="#93a9ba"/>
+      <text x="407" y="151" font-size="13" text-anchor="end">16.6 ms</text>
+    </g>
+    <g transform="translate(454 259)">
+      <rect width="422" height="174" rx="8" fill="#1d262e" stroke="#46535c"/>
+      <text x="14" y="29" font-size="16" font-weight="650">Marble · Final observed draw</text>
+      <text x="14" y="58" font-size="13" fill="#76d8bc">WebView 1.2.7</text>
+      <rect x="161" y="47" width="178.00" height="12" rx="3" fill="#76d8bc"/>
+      <text x="407" y="58" font-size="13" text-anchor="end">301 ms</text>
+      <text x="14" y="89" font-size="13" fill="#93a9ba">KiCanvas</text>
+      <rect x="161" y="78" width="5.91" height="12" rx="3" fill="#93a9ba"/>
+      <text x="407" y="89" font-size="13" text-anchor="end">10 ms</text>
+      <text x="14" y="120" font-size="13" fill="#93a9ba">Huaqiu SDK 0.2.6</text>
+      <rect x="161" y="109" width="5.32" height="12" rx="3" fill="#93a9ba"/>
+      <text x="407" y="120" font-size="13" text-anchor="end">9 ms</text>
+      <text x="14" y="151" font-size="13" fill="#93a9ba">Prism browser engine</text>
+      <rect x="161" y="140" width="4.73" height="12" rx="3" fill="#93a9ba"/>
+      <text x="407" y="151" font-size="13" text-anchor="end">8 ms</text>
+    </g>
+    <text x="20" y="455" font-size="13" fill="#bfd1da">PCB Layout · Identical local files · Default layers per viewer · December 2026</text>
+  </g>
+</svg>
