@@ -23,9 +23,9 @@ const owners=['boardParser','numericRange','layerPalette','trackGeometry','viewp
 const alias=Object.fromEntries(owners.map(name=>['@spike/'+name,path.join(root,'engine/spike-source',name+'.ts')]));
 const result=await esbuild.build({
   absWorkingDir:root,entryPoints:{'kicad-webview-lite':path.join(root,'src/index-lite.mjs')},outdir:output,
-  bundle:true,splitting:true,format:'esm',platform:'browser',target:['es2022'],minify:true,legalComments:'eof',metafile:true,
+  bundle:true,splitting:true,format:'esm',platform:'browser',target:['es2022'],minify:true,charset:'utf8',legalComments:'eof',metafile:true,
   chunkNames:'chunks/[name]-[hash]',nodePaths:[deps],alias,
-  banner: { js: distributionNotice(root) },
+  banner: { js: distributionNotice(root,{compact:true}) },
   plugins:[{name:'lazy-owned-three-runtime',setup(build){
     build.onLoad({filter:/[\\/]src[\\/]three-runtime\.mjs$/},()=>({
       contents:"export function loadThree(){return import('../engine/spike/board3d.js');}",loader:'js',resolveDir:path.join(root,'src'),

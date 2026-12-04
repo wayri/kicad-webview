@@ -4,7 +4,7 @@ import { WebGL2Scene, KiCadWebGL2 } from '../src/webgl2-2d.mjs';
 const { parseRGBA } = KiCadWebGL2;
 
 function createMockWebGL2() {
-  const calls = { texSub: [], draws: [], buffers: [] };
+  const calls = { texSub: [], draws: [], buffers: [], uploads: [] };
   let contextLost = false;
   const gl = {
     VERTEX_SHADER: 0x8b31, FRAGMENT_SHADER: 0x8b30, COMPILE_STATUS: 0x8b81, LINK_STATUS: 0x8b82,
@@ -32,6 +32,7 @@ function createMockWebGL2() {
     createBuffer: () => ({}),
     bindBuffer() {},
     bufferData: (_t, data) => calls.buffers.push(data.byteLength ?? data),
+    bufferSubData: (_t, offset, data) => calls.uploads.push([offset, data.byteLength]),
     deleteBuffer() {},
     createVertexArray: () => ({}),
     bindVertexArray() {},
@@ -174,6 +175,7 @@ test('WebGL2Scene compiles instanced tracks, SDF pads/vias/drills, stencil zones
   assert.equal(scene.shapeCount, 2);
   assert.equal(scene.drillCount, 1);
   assert.equal(scene.bgPolys.length, 1);
+  assert.deepEqual(calls.uploads, [[0, 96]], 'Upload a four-point zone fan and its covering quad');
   assert.equal(scene.overlays.length, 1);
   assert.equal(calls.texSub.length, 0);
 

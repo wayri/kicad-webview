@@ -174,7 +174,7 @@ export function buildInspectionModel(ast, { kind: documentKind, path = '', desig
       layers: unique((primitiveByUuid.get(uuid) || []).map(p => p.layer)), fields: [], primitives: primitiveByUuid.get(uuid) || [], metadata: item, path };
   }
   const nets = new Map();
-  if (documentKind === 'pcb') for (const record of byId.values()) if (record.net && record.primitives?.length) {
+  if (!connectivity && documentKind === 'pcb') for (const record of byId.values()) if (record.net && record.primitives?.length) {
     const group = nets.get(record.net) || { name: record.net, primitives: [] }; for (const primitive of record.primitives) group.primitives.push(primitive); nets.set(record.net, group);
   }
   const allowed = new Set((design?.primitives || []).slice(0, MAX_PRIMITIVES));
@@ -203,7 +203,7 @@ export function buildInspectionModel(ast, { kind: documentKind, path = '', desig
     for (const primitive of group.primitives) byPrimitiveNet.set(primitive, byPrimitiveNet.has(primitive) && byPrimitiveNet.get(primitive) !== group ? null : group);
   }
   const netFor = record => { const found = new Set((record?.primitives || []).map(p => byPrimitiveNet.get(p)).filter(Boolean)); return found.size === 1 ? [...found][0] : null; };
-  return { ast, design, kind: documentKind, parts, warnings, nets: groups, netFor, netForPrimitive: p => byPrimitiveNet.get(p) || null, resolve, find: id => byId.get(id) || byUuid.get(id) || null, findBySchematicUuid: id => bySchematicUuid.get(id) || [], findBySchematicPath: p => bySchematicPath.get(p) || [], findNet: id => netById.get(id) || ((netsByName.get(id)?.length === 1) ? netsByName.get(id)[0] : null), netsNamed: name => netsByName.get(name) || [] };
+  return { ast: documentKind === 'schematic' ? ast : null, design, kind: documentKind, parts, warnings, nets: groups, netFor, netForPrimitive: p => byPrimitiveNet.get(p) || null, resolve, find: id => byId.get(id) || byUuid.get(id) || null, findBySchematicUuid: id => bySchematicUuid.get(id) || [], findBySchematicPath: p => bySchematicPath.get(p) || [], findNet: id => netById.get(id) || ((netsByName.get(id)?.length === 1) ? netsByName.get(id)[0] : null), netsNamed: name => netsByName.get(name) || [] };
 }
 
 const numberText = n => Number.isFinite(n) ? String(Math.round(n * 1e6) / 1e6) : '';

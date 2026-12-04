@@ -309,6 +309,29 @@ test('named sources parse once across geometry, nets and 3D switches; snapshots 
   } finally {a.dispose();b.dispose();globalThis.KiCadDesignDiff=previous;globalThis.KiCadNetModel=previousNets;delete globalThis.SpikeBoard3D;}
 });
 
+test('large board views release the prepared tree and reuse the exact saved source for later 3D', async () => {
+  const { viewer } = fixture();
+  const original = globalThis.SpikeBoard3D;
+  const source = board + ' '.repeat(8 * 1024 * 1024);
+  let mounts = 0;
+  globalThis.SpikeBoard3D = { mountBoard3D(_host, received, options) {
+    assert.equal(received, source);
+    assert.equal(options.sourceParser.preparedFile(options.sourceSnapshot, options.sourceKey, received)[0], 'kicad_pcb');
+    mounts++;
+    return { fit() {}, dispose() {} };
+  } };
+  try {
+    await viewer.loadSource(source, {path:'large.kicad_pcb'});
+    assert.equal(viewer.sourceSnapshot, null);
+    await viewer.setView('3d');
+    assert.equal(mounts, 1);
+    assert.equal(viewer.sourceSnapshot, null);
+  } finally {
+    viewer.dispose();
+    globalThis.SpikeBoard3D = original;
+  }
+});
+
 test('zone coordinates remain deferred until 2D and are released only when 3D replaces it', async () => {
   const { viewer } = fixture();
   const source = board.replace('(gr_rect', `(net 1 "GND")

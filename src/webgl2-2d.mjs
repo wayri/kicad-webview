@@ -764,11 +764,14 @@ export class WebGL2Scene {
     this.drillCount = drillsDone.count;
 
     if (polyVertTotal > 0) {
-      const polyData = new Float32Array(polyVertTotal * 2);
-      let off = 0;
-      for (const c of polyFloatChunks) { polyData.set(c, off); off += c.length; }
       gl.bindBuffer(gl.ARRAY_BUFFER, this.polyBuf);
-      gl.bufferData(gl.ARRAY_BUFFER, polyData, gl.STATIC_DRAW);
+      gl.bufferData(gl.ARRAY_BUFFER, polyVertTotal * 8, gl.STATIC_DRAW);
+      // Upload each fan without mirroring the entire polygon buffer.
+      let offset = 0;
+      for (const chunk of polyFloatChunks) {
+        gl.bufferSubData(gl.ARRAY_BUFFER, offset, chunk);
+        offset += chunk.byteLength;
+      }
     }
     this.bgPolys = bgPolys;
     this.fgPolys = fgPolys;

@@ -22,6 +22,7 @@ import { buildInspectionModel, createInspector } from './inspector.mjs';
 
 // Prepared snapshots and connectivity must share the parser that owns their WeakMap.
 const viewerSourceParser=globalThis.KiCadDesignDiff,viewerNetModel=globalThis.KiCadNetModel;
+const MAX_RETAINED_PCB_SOURCE_CHARS = 8 * 1024 * 1024;
 
 function loadThree() {
   if (globalThis.SpikeBoard3D) return Promise.resolve(globalThis.SpikeBoard3D);
@@ -249,7 +250,7 @@ export class KiCadViewer extends EventTarget {
     operation.stage?.('Preparing drawing geometryâ€¦');
     if (!textVariables || typeof textVariables!=='object' || Array.isArray(textVariables) || Object.keys(textVariables).length>256 || Object.entries(textVariables).some(([key,value])=>key.length>200 || typeof value!=='string' || value.length>8192)) throw new TypeError('Supply at most 256 text variables with string values (8192 characters each).');
     textVariables=Object.freeze({...textVariables});
-    // Reuse one bounded parse for geometry, connectivity and later 3D mounts.
+    // Share one bounded parse across geometry and connectivity. Small boards also reuse it in 3D.
     // Unnamed sources retain their existing inferred-path behavior.
     const sourceParser = viewerSourceParser;
     if (!globalThis.KiCadLegacy && (
@@ -451,10 +452,12 @@ export class KiCadViewer extends EventTarget {
         const assets = new Map((state.project?.files || []).filter(file => /\.(wrl|glb)$/i.test(file.path)).map(file => [file.path, file.url]));
         const signal = assetController.signal, credentials = state.credentials;
         const projectModels = assets.size ? { assetPaths: [...assets.keys()], loadAsset: path => assets.has(path) ? fetchAsset(assets.get(path), { signal, credentials }) : undefined } : {};
+        const sourceSnapshot = state.sourceSnapshot ?? (state.sourceKey
+          ? state.sourceParser.prepareProject([{path:state.sourceKey, content:state.source}], {forConnectivity:true, compactCopper:true}) : null);
         renderer = engine.mountBoard3D(mount, state.source, {
           ...this.modelOptions, ...projectModels,
           ...(this.modelOptions.loadAsset ? { loadAsset: this.modelOptions.loadAsset } : {}),
-          sourceSnapshot: state.sourceSnapshot, sourceKey: state.sourceKey, sourceParser: state.sourceParser,
+          sourceSnapshot, sourceKey: state.sourceKey, sourceParser: state.sourceParser,
           boardPath: state.path, dark: this.theme === 'dark', embedded: true, externalInspector: true,
           onAppearanceChange: value => { if (mounted()) {this.modelOptions.appearance = value;this.updateControls();} },
           onExplodeChange: amount => {if(mounted())this.emit('expandchange',{amount,path:this.path,view:'3d'});},
@@ -502,7 +505,10 @@ export class KiCadViewer extends EventTarget {
     this.assetController?.abort(); this.stopCamera?.(); this.renderer?.dispose();
     if (candidate) {
       this.clearAnalysis();
-      const { inspectionModel, ...saved } = candidate; Object.assign(this, saved);
+      const { inspectionModel, ...saved } = candidate;
+      // Retain the saved bytes and rendered model without pinning a large PCB tree.
+      if (saved.kind === 'pcb' && saved.source.length > MAX_RETAINED_PCB_SOURCE_CHARS) saved.sourceSnapshot = null;
+      Object.assign(this, saved);
       this.inspector.setModel(inspectionModel);
     }
     this.assetController = assetController; this.renderer = renderer; this.view = view; this.renderingNotes = notes;
