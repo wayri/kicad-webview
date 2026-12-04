@@ -33,3 +33,6 @@ export {createStandaloneHTML} from './standalone-html.mjs';
 export * from './index-results.mjs';
 
 export * from './index-bom.mjs';
+
+export {attachReviewPanel} from './review-panel.mjs';
+export {parseReview} from './review-data.mjs';

@@ -105,6 +105,28 @@ test('parseRGBA parses hex and rgba strings with alpha multiplier', () => {
   assert.deepEqual(parseRGBA('rgba(40, 204, 217, 0.4)', 1), [40, 204, 217, 102]);
 });
 
+test('PCB preview reprojects the GPU color buffer and rejects exposed edges and resize', () => {
+  const copies = [];
+  const scene = Object.create(WebGL2Scene.prototype);
+  const framebuffer = {};
+  scene.gl = {
+    READ_FRAMEBUFFER: 1, COLOR_BUFFER_BIT: 2, LINEAR: 3,
+    clearColor() {}, clear() {}, bindFramebuffer() {},
+    blitFramebuffer: (...args) => copies.push(args),
+  };
+  scene.preview = { framebuffer, w: 1000, h: 600, camera: { x: 12, y: 6, zoom: 4 } };
+  const camera = { width: 1000, height: 600, zoom: 6,
+    world_to_screen(saved) { assert.equal(saved.x, 12); return { x: 550, y: 270 }; },
+  };
+  assert.equal(scene.drawPreview(camera, 1000, 600, '#18202a'), true);
+  assert.deepEqual(copies, [[0, 0, 1000, 600, -200, -120, 1300, 780, 2, 3]]);
+  assert.equal(scene.drawPreview(camera, 999, 600, '#18202a'), false);
+  camera.zoom = 4;
+  camera.world_to_screen = () => ({ x: 680, y: 300 });
+  assert.equal(scene.drawPreview(camera, 1000, 600, '#18202a'), false);
+  assert.equal(copies.length, 1);
+});
+
 test('WebGL2Scene compiles instanced tracks, SDF pads/vias/drills, stencil zones, and O(K) selection mask updates', () => {
   const { gl, calls } = createMockWebGL2();
   const { host, listeners } = createMockHost(gl);
@@ -171,4 +193,20 @@ test('WebGL2Scene compiles instanced tracks, SDF pads/vias/drills, stencil zones
   assert.equal(lostCount, 1);
   assert.equal(scene.render(viewport, helpers, false, 1), false);
   scene.dispose();
+});
+
+test('software WebGL2 is released before shaders and buffers are allocated',()=>{
+  const {gl,calls}=createMockWebGL2();
+  const {host}=createMockHost(gl);
+  let released=false;
+  gl.getExtension=name=>{
+    if(name==='WEBGL_debug_renderer_info')return {UNMASKED_RENDERER_WEBGL:37446};
+    if(name==='WEBGL_lose_context')return {loseContext(){released=true;}};
+    return null;
+  };
+  gl.getParameter=()=> 'ANGLE (Google, Vulkan SwiftShader Device)';
+  assert.throws(()=>new WebGL2Scene(host),/Canvas2D/);
+  assert.equal(released,true);
+  assert.equal(host.child,undefined);
+  assert.equal(calls.buffers.length,0);
 });

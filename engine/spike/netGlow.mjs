@@ -29,8 +29,11 @@ export function createNetGlow(THREE,{scene,objects,visible=()=>true,colorForLaye
     else if(names.has(source.userData.record?.net))indices.push(null);
     if(!indices.length)continue;const available=Math.max(0,maxInstances-instances);if(indices.length>available){indices.length=available;limited=true;}if(!indices.length)continue;
     const mesh=source.isInstancedMesh?new THREE.InstancedMesh(source.geometry,material(layer,false,false,color,via),indices.length):new THREE.Mesh(source.geometry,material(layer,zone,false,color,via));
-    mesh.matrixAutoUpdate=false;mesh.renderOrder=201;mesh.frustumCulled=false;group.add(mesh);entry={mesh,indices,edge:null,layer};
-    if(zone){if(source.geometry.attributes.position.count*6+edgeVertices<=200000){const edge=new THREE.LineSegments(new THREE.EdgesGeometry(source.geometry,1),material(layer,false,true,color));edgeVertices+=edge.geometry.attributes.position.count;edge.matrixAutoUpdate=false;edge.renderOrder=202;edge.frustumCulled=false;group.add(edge);entry.edge=edge;}else limited=true;}
+    mesh.matrixAutoUpdate=false;mesh.renderOrder=201;
+    // Rigid saved meshes can use their geometry bounds at any camera zoom.
+    // Instance matrices can move independently during layer expansion.
+    mesh.frustumCulled=!source.isInstancedMesh;group.add(mesh);entry={mesh,indices,edge:null,layer};
+    if(zone){if(source.geometry.attributes.position.count*6+edgeVertices<=200000){const edge=new THREE.LineSegments(new THREE.EdgesGeometry(source.geometry,1),material(layer,false,true,color));edgeVertices+=edge.geometry.attributes.position.count;edge.matrixAutoUpdate=false;edge.renderOrder=202;group.add(edge);entry.edge=edge;}else limited=true;}
     entries.set(source,entry);instances+=indices.length;
    }
    syncEntry(source,entry);
@@ -51,5 +54,16 @@ export function createNetGlow(THREE,{scene,objects,visible=()=>true,colorForLaye
    if(entry.mesh.visible)syncEntry(source,entry);
   }
  }
- return{update,syncTransforms,clear,stats:()=>{let visibleMeshes=0,visibleInstances=0;for(const entry of entries.values())if(entry.mesh.visible){visibleMeshes++;visibleInstances+=entry.indices.length;}return{meshes:visibleMeshes,instances:visibleInstances,retainedMeshes:entries.size,limited,throughBoard:true,...workload};},dispose(){clear();scene.remove(group);}};
+ const motionFills=[];
+ function renderMotion(draw){
+  // Large selected fills can use their already-built outlines during motion.
+  // Zones without an outline keep their fill so the net stays visible.
+  for(const {mesh,edge} of entries.values()){
+   if(!edge?.visible||!mesh.visible||(mesh.geometry.index?.count??mesh.geometry.attributes.position.count)<=3072)continue;
+   mesh.visible=false;motionFills.push(mesh);
+  }
+  try{return draw();}
+  finally{for(const mesh of motionFills)mesh.visible=true;motionFills.length=0;}
+ }
+ return{update,syncTransforms,renderMotion,clear,stats:()=>{let visibleMeshes=0,visibleInstances=0;for(const entry of entries.values())if(entry.mesh.visible){visibleMeshes++;visibleInstances+=entry.indices.length;}return{meshes:visibleMeshes,instances:visibleInstances,retainedMeshes:entries.size,limited,throughBoard:true,...workload};},dispose(){clear();scene.remove(group);}};
 }

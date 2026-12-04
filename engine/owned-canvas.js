@@ -566,8 +566,8 @@
 
     paperColor(){return this.dark?'#131720':'#fdfdff';}
 
-    cameraState(){const c=this.viewport.camera;return {x:c.center.x,y:c.center.y,zoom:c.zoom,width:c.width,height:c.height,flipped:c.flipped};}
-    canUseMotionTexture(){return this.hasSize&&!this.disposed&&this.acceleration!=='off'&&!this.motionFailed&&this.primitives.length>=MOTION_MIN_PRIMITIVES&&this.primitives.length<DENSE_PREVIEW_MIN_PRIMITIVES&&!this.renderPrimitives&&Boolean(root.KiCadMotionWebGL);}
+    cameraState(){const c=this.viewport.camera;return {x:c.center.x,y:c.center.y,zoom:c.zoom,width:c.width,height:c.height,flipped:c.flipped,quarterTurns:c.quarterTurns};}
+    canUseMotionTexture(){return this.hasSize&&!this.disposed&&this.acceleration!=='off'&&!this.motionFailed&&this.primitives.length>=MOTION_MIN_PRIMITIVES&&this.primitives.length<DENSE_PREVIEW_MIN_PRIMITIVES&&!this.viewport.camera.quarterTurns&&!this.renderPrimitives&&Boolean(root.KiCadMotionWebGL);}
     prepareMotion(){
       if(!this.canUseMotionTexture())return false;
       try{
@@ -593,32 +593,25 @@
       const state=this.cameraState(),dpr=this.pixelRatio||1;
       if(this.motion?.saved&&!this.motion.show(state,dpr))this.motion.saved=null;
       if(!this.motion?.saved&&(!this.prepareMotion()||!this.motion.show(state,dpr)))return false;
+      if(this.bitmapMotionState)this.bitmapMotion.hidden=true;
       this.canvas.style.opacity='0';this.motionActive=true;return true;
     }
     bitmapMotionFrame(){
       if(!this.hasSize||this.acceleration==='off'||this.renderPrimitives||this.primitives.length<500)return false;
       const current=this.cameraState();
       let saved=this.bitmapMotionState||this.paintedCamera;
-      if(!saved||saved.width!==current.width||saved.height!==current.height||saved.flipped!==current.flipped)return false;
-      const offset=source=>{
-        const scale=current.zoom/source.zoom;
-        return {scale,x:(source.x-current.x)*current.zoom*(current.flipped?-1:1)+(1-scale)*current.width/2,
-          y:(source.y-current.y)*current.zoom+(1-scale)*current.height/2};
-      };
-      let transform=offset(saved);
-      const outside=transform.scale<.76||transform.scale>1.55||
-        Math.abs(transform.x-(1-transform.scale)*current.width/2)>current.width*.24||
-        Math.abs(transform.y-(1-transform.scale)*current.height/2)>current.height*.24;
-      if(outside){
-        this.drawGeometry(true);
-        saved=current;
-        transform=offset(saved);
-      }
+      if(!saved||saved.width!==current.width||saved.height!==current.height||saved.flipped!==current.flipped||saved.quarterTurns!==current.quarterTurns)return false;
+      let scale=current.zoom/saved.zoom;
+      let {x,y}=this.viewport.camera.world_to_screen(saved);
+      const midX=current.width/2,midY=current.height/2;
+      x-=midX;y-=midY;
+      const outside=scale<.76||scale>1.55||Math.abs(x)>midX*.48||Math.abs(y)>midY*.48;
+      x+=(1-scale)*midX;y+=(1-scale)*midY;
+      if(outside){this.drawGeometry(true);saved=current;x=y=0;scale=1;}
       if(!this.bitmapMotion){
         this.bitmapMotion=document.createElement('canvas');
         this.bitmapMotion.setAttribute('aria-hidden','true');
         this.bitmapMotion.style.cssText='position:absolute;inset:0;width:100%;height:100%;pointer-events:none;transform-origin:0 0';
-        this.bitmapMotion.hidden=true;
         this.host.append(this.bitmapMotion);
       }
       const bitmap=this.bitmapMotion;
@@ -631,14 +624,14 @@
         context.drawImage(this.canvas,0,0,bitmap.width,bitmap.height);
         this.bitmapMotionState=saved;
       }
-      bitmap.style.transform=`translate3d(${transform.x}px,${transform.y}px,0) scale(${transform.scale})`;
+      bitmap.style.transform=`translate3d(${x}px,${y}px,0) scale(${scale})`;
       bitmap.hidden=false;
       this.canvas.style.opacity='0';this.motionActive=true;
       return true;
     }
     hideMotion(){
       this.motion?.hide();
-      if(this.bitmapMotion&&!this.bitmapMotion.hidden){
+      if(this.bitmapMotionState){
         this.bitmapMotion.hidden=true;
         this.bitmapMotion.width=this.bitmapMotion.height=1;
       }
@@ -670,9 +663,9 @@
         const skipDenseText=moving&&this.pcb&&this.primitives.length>5000&&camZ<8;
         if(!skipDenseText&&overlays.length){
           let paintedText=0;
+          const minTextPx=this.pcb&&overlays.length>1500?4.2:this.pcb&&overlays.length>500?3:1.8;
           for(let i=0;i<overlays.length;i++){
             const p=overlays[i],matches=this.netPrimitives.has(p)||p===this.selected;
-            const minTextPx=this.pcb&&overlays.length>1500?4.2:this.pcb&&overlays.length>500?3.0:1.8;
             if(p.type==='text'&&!matches&&((p.fontHeight||p.size||1.27)*camZ<minTextPx||(moving&&this.pcb&&overlays.length>500&&paintedText>=320)))continue;
             if(!this.geometryVisible(p)||(p.frame&&!this.paperVisible)||(!p.frame&&p.layer&&!this.visibleLayers.has(p.layer)))continue;
             if(p.type==='text'&&overlays.length>500&&Number.isFinite(p.x)&&Number.isFinite(p.y)&&!Number.isFinite(p.maxTextWidth)){const s=this.textMaxSpan(p,camZ);if(p.x+s<view.x||p.x-s>view.x+view.w||p.y+s<view.y||p.y-s>view.y+view.h)continue;}
@@ -698,10 +691,15 @@
         if(this.disposed)return;
         if(this.hoverCanvas)this.hoverCanvas.hidden=true;
         if(!this.drag?.moved&&!this.wheelMotion&&!this.touchMotion){this.draw();return;}
-        if(this.drawWebGL(true)){this.paintedCamera=this.hasSize?this.cameraState():null;this.dispatchEvent(new CustomEvent('kicad:viewframe'));return;}
-        if(!this.motionFrame()&&(root.KiCadMotionWebGL||!this.bitmapMotionFrame())){
-          this.hideMotion();
-          this.drawGeometry(true);
+        if(this.drawWebGL(true)){
+          if(this.motionActive)this.hideMotion();
+          this.paintedCamera=null;
+        }else{
+          this.webgl?.hide();
+          if(!this.motionFrame()){
+            this.motion?.hide();
+            if(this.motionFailed||!this.bitmapMotionFrame()){this.hideMotion();this.drawGeometry(true);this.paintedCamera=this.cameraState();}
+          }
         }
         this.dispatchEvent(new CustomEvent('kicad:viewframe'));
       });
@@ -761,8 +759,9 @@
       this.hideMotion();
       if(!this.canUseMotionTexture())this.releaseMotion();
       else if(this.motion)this.motion.saved=null;
-      if(!this.drawWebGL(false)){this.webgl?.hide();this.drawGeometry();}
-      this.paintedCamera=this.hasSize?this.cameraState():null;this.paintPartHover();this.dispatchEvent(new CustomEvent('kicad:viewframe'));
+      this.paintedCamera=null;
+      if(!this.drawWebGL(false)){this.webgl?.hide();this.drawGeometry();if(this.hasSize&&!root.KiCadMotionWebGL)this.paintedCamera=this.cameraState();}
+      this.paintPartHover();this.dispatchEvent(new CustomEvent('kicad:viewframe'));
     }
     drawGeometry(preview=false,dpr=this.pixelRatio||1){
 

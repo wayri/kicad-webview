@@ -320,6 +320,14 @@ export class WebGL2Scene {
       preserveDrawingBuffer: false, powerPreference: 'high-performance',
     });
     if (!gl) throw new Error('WebGL2 is unavailable.');
+    // Instanced batches and stencil passes are expensive on software-only WebGL.
+    // Keep the normal WebGL path when the browser hides renderer details.
+    const debug = gl.getExtension?.('WEBGL_debug_renderer_info');
+    const renderer = debug && gl.getParameter(debug.UNMASKED_RENDERER_WEBGL);
+    if (typeof renderer === 'string' && /swiftshader|llvmpipe|softpipe|software rasterizer|microsoft basic render driver/i.test(renderer)) {
+      gl.getExtension?.('WEBGL_lose_context')?.loseContext?.();
+      throw new Error('Canvas2D is preferred for software WebGL2.');
+    }
     this.gl = gl;
     try {
       this.segProg = compileProgram(gl, SEG_VERT, SEG_FRAG);
@@ -379,6 +387,61 @@ export class WebGL2Scene {
       this.dispose();
       throw err;
     }
+  }
+
+  releasePreview() {
+    const preview = this.preview;
+    if (!preview) return;
+    this.gl.deleteFramebuffer(preview.framebuffer);
+    this.gl.deleteRenderbuffer(preview.color);
+    this.preview = null;
+  }
+
+  savePreview(camera, w, h) {
+    const gl = this.gl;
+    if (!this.preview || this.preview.w !== w || this.preview.h !== h) {
+      this.releasePreview();
+      const framebuffer = gl.createFramebuffer(), color = gl.createRenderbuffer();
+      this.preview = { framebuffer, color, w, h };
+      gl.bindRenderbuffer(gl.RENDERBUFFER, color);
+      gl.renderbufferStorage(gl.RENDERBUFFER, gl.RGBA8, w, h);
+      gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, framebuffer);
+      gl.framebufferRenderbuffer(gl.DRAW_FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, color);
+      const complete = gl.checkFramebufferStatus(gl.DRAW_FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
+      gl.bindRenderbuffer(gl.RENDERBUFFER, null);
+      gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, null);
+      if (!complete) {
+        this.releasePreview();
+        this.previewFailed = true;
+        return;
+      }
+    }
+    const preview = this.preview;
+    gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, preview.framebuffer);
+    gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+    gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, null);
+    preview.camera = { x: camera.center.x, y: camera.center.y, zoom: camera.zoom };
+  }
+
+  drawPreview(camera, w, h, background) {
+    const preview = this.preview, saved = preview?.camera;
+    if (!saved || preview.w !== w || preview.h !== h) return false;
+    const scale = camera.zoom / saved.zoom;
+    if (scale < .88 || scale > 2.05) return false;
+    const center = camera.world_to_screen(saved);
+    const x = w * (center.x / camera.width - scale / 2);
+    const y = h * (1 - center.y / camera.height - scale / 2);
+    const right = x + w * scale, top = y + h * scale;
+    // Refresh geometry when uncovered edges grow beyond a narrow margin.
+    if (x > w * .12 || right < w * .88 || y > h * .12 || top < h * .88) return false;
+    const gl = this.gl;
+    const [r,g,b] = parseRGBA(background);
+    gl.clearColor(r / 255, g / 255, b / 255, 1);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, preview.framebuffer);
+    gl.blitFramebuffer(0, 0, w, h, Math.round(x), Math.round(y), Math.round(right), Math.round(top), gl.COLOR_BUFFER_BIT, gl.LINEAR);
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null);
+    return true;
   }
 
   _createSegVAO(instBuf) {
@@ -794,6 +857,13 @@ export class WebGL2Scene {
     if (this.canvas.style.height !== cssH) this.canvas.style.height = cssH;
     if (this.canvas.style.display !== 'block') this.canvas.style.display = 'block';
 
+    // Motion reuses a bounded GPU color surface. Settled frames always use
+    // native geometry, including selected copper, drills, fills and holes.
+    const cacheable = !this.previewFailed && viewport.pcb && viewport.primitives.length >= 12000
+      && !c.flipped && !c.quarterTurns && w * h <= 2000000;
+    if (!cacheable || !moving) this.releasePreview();
+    else if (this.drawPreview(c, w, h, viewport.background())) return true;
+
     this.compile(viewport, helpers);
     const { hasSelected, highlightState } = this.syncSelection(viewport);
 
@@ -998,10 +1068,12 @@ export class WebGL2Scene {
     drawPolys(this.drillPolys, 2);
 
     gl.bindVertexArray(null);
+    if (cacheable && moving) this.savePreview(c, w, h);
     return true;
   }
 
   hide() {
+    if (this.preview) this.preview.camera = null;
     if (this.canvas && this.canvas.style.display !== 'none') this.canvas.style.display = 'none';
   }
 
@@ -1010,6 +1082,7 @@ export class WebGL2Scene {
     if (this.lostHandler && this.canvas) this.canvas.removeEventListener('webglcontextlost', this.lostHandler);
     const gl = this.gl;
     if (gl) {
+      this.releasePreview();
       for (const b of [this.quadBuf, this.segBuf, this.shapeBuf, this.drillBuf, this.paperBuf, this.polyBuf]) {
         if (b) gl.deleteBuffer(b);
       }

@@ -110,3 +110,23 @@ WebView draws saved schematic rule areas and directive markers. Inspection expos
 For 2D drawings, supported embedded TrueType and OpenType fonts are verified before registration. A loaded local schematic group can inherit fonts from its unambiguous root sheet. Opening an individual remote sheet does not trigger an ancestor fetch. The canvas falls back to a browser font until the saved face is available. Unsupported, corrupt or oversized payloads are skipped. In 3D, embedded models are decoded only for referenced model forms.
 
 In a source-matched 2D BoM pair, hovering a drawing part marks its visible BoM row. Hovering a row or part marks the drawing in amber without changing selection.
+
+## Review comments
+
+Mount comments on a full `KiCadViewer` when an embed supplies review data.
+
+~~~js
+import { Viewer, attachReviewPanel } from './kivi-viewer.js';
+
+const viewer = new Viewer('#drawing');
+await viewer.load('./project.json');
+const comments = attachReviewPanel(viewer, { review: reviewJSON });
+~~~
+
+`review` accepts saved comments, the KiCad Online v1 comments export or sidecar, or the comment and source-fingerprint fields of a portable review handoff. Comments appear as text. Embedded PNG previews stay thumbnail-sized. Clicking a numbered location opens its saved file and view in the same viewer. A marker opens that location's thread. **See all comments** returns to the project list and preserves the camera and draft. Pin docks the panel at the bottom of the embed.
+
+New anchors can specify `path`, `view`, the schematic `instancePath`, source `sha256`, repository and revision, and a saved UUID or drawing position/area in millimetres. Legacy layout and schematic anchors use the saved filename to infer the view. Exact source mismatches, missing files, and ambiguous object targets report an unavailable location. Unplaced messages remain visible. Use a secure context when verifying SHA-256 fingerprints. The panel uses only the project's loaded file set.
+
+For a writable embed, provide `send({text, severity, anchor})` through your existing review integration. Return the saved comment with its ID when the operation succeeds. The panel shows Send only with that adapter. Use `setReview(input)` to replace data supplied by the host. Disposing the viewer also removes its review panel.
+
+Pass `review` to `createStandaloneHTML` to include the read-only panel and a local JSON import control. Pass an empty array to enable importing later. The browser-only exporter exposes both choices. Use a matching classic viewer bundle. The portable file keeps network access disabled and requires no repository account.

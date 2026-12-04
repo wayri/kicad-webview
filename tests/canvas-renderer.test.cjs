@@ -477,3 +477,27 @@ test('bitmap motion reuses one bounded frame while the camera moves, then paints
  assert.deepEqual(canvas.cameraState(),camera);
  canvas.dispose();
 });
+
+test('dense PCB motion can reuse Canvas2D when the GPU motion module is present',()=>{
+ const callbacks=[];
+ const {canvas}=runtime(1,{KiCadMotionWebGL:{},requestAnimationFrame:fn=>(callbacks.push(fn),callbacks.length),cancelAnimationFrame(){}});
+ canvas.primitives=Array(21000).fill({});
+ canvas.paintedCamera=canvas.cameraState();
+ canvas.wheelMotion=true;
+ let snapshots=0,exact=0;
+ canvas.motionFrame=()=>false;
+ canvas.drawGeometry=()=>{exact++;};
+ canvas.bitmapMotionFrame=()=>{snapshots++;return true;};
+ canvas.requestDraw();callbacks.shift()();
+ assert.equal(snapshots,1);
+ assert.equal(exact,0);
+ canvas.dispose();
+});
+
+test('a WebGL foreground cannot be recorded as a Canvas2D fallback snapshot',()=>{
+ const {canvas}=runtime();
+ canvas.drawWebGL=()=>true;
+ canvas.draw();
+ assert.equal(canvas.paintedCamera,null);
+ canvas.dispose();
+});

@@ -55,7 +55,7 @@ import {selectionGesture} from './selectionGesture.mjs';
 import {createExplodeView,createExplodeOverlayGuard} from './explodeView.mjs';
 import {createExpansionMotion} from './expansionMotion.mjs';
 import {createNetGlow} from './netGlow.mjs';
-import {copperDepthPolicy,copperCapMaterials,configureCopperDepth} from './copperDepth.mjs';
+import {copperDepthPolicy,copperCapMaterials,configureCopperDepth,viaIntersectsLayers} from './copperDepth.mjs';
 import {createSilkscreenDetail} from "./silkscreenDetail.mjs";
 import {silkscreenSource,silkscreenPlan,paintSilkscreen} from "./surfaceSilkscreen.mjs";
 export { mountResultScene } from "./result3d.js";
@@ -247,7 +247,7 @@ export function mountBoard3D(container, source, options = {}) {
   const modelGraph=createModelGraphBudget(graphics.constrained?8192:32768);
   const decodeConcurrency=modelDecodeConcurrency(graphics.constrained,board.components.length);
   if(!savedQuality&&!options.quality)initialQuality=graphics.defaultQuality;
-  let active=true,contextLost=false,renderCount=0,pipeline=null,quality=initialQuality,shaderFailure=false;
+  let active=true,contextLost=false,renderCount=0,pipeline=null,quality=initialQuality,shaderFailure=false,inspectionSuspendedPipeline=false;
   function updateBackground(){scene.background.setHex(host.dataset.theme==='dark'?0x171715:0xf7f5ee);}
   const hasViewportSize=()=>canvasHost.clientWidth>0&&canvasHost.clientHeight>0;
   const renderActivity=createRenderActivity({request:callback=>requestAnimationFrame(callback),cancel:id=>cancelAnimationFrame(id),render:drawFrame,canRender:()=>active&&!contextLost&&!document.hidden&&hasViewportSize(),state:{documentVisible:!document.hidden,hasSize:hasViewportSize()}});
@@ -300,9 +300,9 @@ export function mountBoard3D(container, source, options = {}) {
   scene.environment = environment?.texture||null; scene.environmentIntensity = .65;
   canvasHost.append(renderer.domElement);
   const controls = new BoardOrbitControls(camera, renderer.domElement);
-  let userAdjustedCamera = false,cameraMoving=false,cameraSettleTimer=null,viewportPlan=null;
+  let userAdjustedCamera = false,cameraMoving=false,cameraSettleTimer=null,viewportPlan=null,lastCameraDistanceSq=0,zoomMotion=false;
   const cameraInteraction = () => { userAdjustedCamera=true;cameraMoving=true;if(cameraSettleTimer!==null)clearTimeout(cameraSettleTimer);cameraSettleTimer=null; };
-  const cameraInteractionEnd = () => { if(cameraSettleTimer!==null)clearTimeout(cameraSettleTimer);cameraSettleTimer=setTimeout(()=>{cameraSettleTimer=null;cameraMoving=false;invalidate();},100); };
+  const cameraInteractionEnd = () => { if(cameraSettleTimer!==null)clearTimeout(cameraSettleTimer);cameraSettleTimer=setTimeout(()=>{cameraSettleTimer=null;cameraMoving=false;zoomMotion=false;invalidate();},isDenseNetFocus()?180:100); };
   controls.addEventListener("start", cameraInteraction);
   controls.addEventListener("end", cameraInteractionEnd);
   controls.addEventListener('change',invalidate);
@@ -370,6 +370,7 @@ export function mountBoard3D(container, source, options = {}) {
       for(const material of materials){material.metalness=realistic&&role!=='pads'?.08:studioMaterials.copper.metalness;material.roughness=realistic&&role!=='pads'?.52:studioMaterials.copper.roughness;}
     }
     for(const layer of copperPlan){const group=copperGroups.get(layer.name);if(group)group.visible=copperVisible(layer);}
+    syncViaVisibility();
     translucency.setEnabled(next==='translucent');presentation.apply(['presentation','photoreal-fast'].includes(quality)&&next!=='translucent',{fast:quality==='photoreal-fast'});renderer.shadowMap.enabled=quality!=='low'&&next!=='translucent'&&explode.get()===0;renderer.shadowMap.needsUpdate=true;
     if((previous==='translucent')!==(next==='translucent'))try{createPipeline();}catch{fallbackQuality('Enhanced quality is unavailable. Balanced rendering is active.');}
     syncExpansionFade();if(selectionAppearanceReady)setSelection(externalSelection);options.onAppearanceChange?.(next);invalidate();return next;
@@ -417,7 +418,10 @@ export function mountBoard3D(container, source, options = {}) {
     drilled.add(dedupKey);drillCount++;drillPoints+=points.length;acceptedHoleWorld.push(points);
   }
   if(omittedDrills)geometryDiagnostics.push(`${omittedDrills} drill loops could not be cut within the saved-geometry/triangulation budget.`);
-  const outerWorld=outerFallback.map(world),allHoleWorld=[...outlineLoops.slice(1).map(loop=>loop.map(world)),...acceptedHoleWorld];
+  const outerWorld=outerFallback.map(world),mechanicalHoleWorld=outlineLoops.slice(1).map(loop=>loop.map(world));
+  const allHoleWorld=[...mechanicalHoleWorld,...acceptedHoleWorld];
+  const useNetMotionPreview=board.tracks.length>=5000||drillPoints>=12000;
+  let motionSubstrate;
   let substrateGeometry=extrudeBoardSubstrate(THREE,outerWorld,allHoleWorld,substratePose.depth,Earcut.triangulate);
   let shape=null;
   if(!substrateGeometry){
@@ -717,10 +721,10 @@ export function mountBoard3D(container, source, options = {}) {
   }
   function refreshClippingBounds(){fittedBounds.setFromObject(boardGroup);const sphere=fittedBounds.getBoundingSphere(new THREE.Sphere());if(Number.isFinite(sphere.radius)&&sphere.radius>0){fittedRadius=sphere.radius;fittedCenter.copy(sphere.center);}updateClipping();}
   controls.addEventListener("change", updateClipping);
-  function applyDrawingBuffer(moving){
+  function applyDrawingBuffer(moving,motionPixels=600000){
     if(!viewportPlan)return;
     const {width,height,ratio}=viewportPlan;
-    const movingRatio=moving?Math.min(ratio,Math.sqrt(600000/width/height),ratio*.78):ratio;
+    const movingRatio=moving?Math.min(ratio,Math.sqrt(motionPixels/width/height),ratio*.78):ratio;
     if(renderer.domElement.width!==Math.floor(width*movingRatio)||renderer.domElement.height!==Math.floor(height*movingRatio)||
        renderer.getPixelRatio()!==movingRatio)renderer.setDrawingBufferSize(width,height,movingRatio);
   }
@@ -794,13 +798,20 @@ export function mountBoard3D(container, source, options = {}) {
     settle:value=>{renderer.shadowMap.enabled=value===0&&quality!=='low'&&appearance!=='translucent';renderer.shadowMap.needsUpdate=true;if(value===0)try{createPipeline();}catch{fallbackQuality('Enhanced quality is unavailable. Balanced rendering is active.');}sizeViewport();invalidate();}});
   function setExplode(value,immediate=false){if(!active)return explode.get();if(!Number.isFinite(value)||value<0||value>100)throw new TypeError('Expand amount must be between 0 and 100.');if(value>0)ensureInternalCopper();explodeSlider.value=String(value);const target=expansionMotion.set(value,{immediate});sizeViewport();return target;}
   explodeSlider.oninput=()=>setExplode(Number(explodeSlider.value));
+  function syncViaVisibility(){
+    const visible=copperPlan.filter(copperVisible);
+    for(const {mesh,span} of viaExplode){
+      const layer=span.through?'through':span.from+'-'+span.to;
+      mesh.visible=objectVisibility.visible('vias',layer)&&viaIntersectsLayers(span,visible);
+    }
+  }
   const copperLayerToggles=new Map();
   const visibleCopperLayers=()=>copperPlan.filter(layer=>layerEnabled.get(layer.name)).map(layer=>layer.name);
   function setVisibleCopperLayers(names){
     if(!Array.isArray(names)||names.some(name=>typeof name!=='string'||!layerEnabled.has(name))||new Set(names).size!==names.length)throw new TypeError('Choose saved physical copper layer names.');
     const enabled=new Set(names);let changed=false;
     for(const layer of copperPlan){const visible=enabled.has(layer.name);if(layerEnabled.get(layer.name)!==visible)changed=true;layerEnabled.set(layer.name,visible);const input=copperLayerToggles.get(layer.name);if(input)input.checked=visible;const group=copperGroups.get(layer.name);if(group)group.visible=copperVisible(layer);}
-    setSelection(externalSelection);invalidate();const result=visibleCopperLayers();if(changed)options.onLayersChange?.([...result]);return result;
+    syncViaVisibility();setSelection(externalSelection);invalidate();const result=visibleCopperLayers();if(changed)options.onLayersChange?.([...result]);return result;
   }
   for(const layer of copperPlan)copperLayerToggles.set(layer.name,toggle(layer.name==='F.Cu'?'Front copper':layer.name==='B.Cu'?'Back copper':layer.name+' copper',true,visible=>{const names=new Set(visibleCopperLayers());if(visible)names.add(layer.name);else names.delete(layer.name);setVisibleCopperLayers([...names]);}));
   const inspectLabel=document.createElement('label'),inspectSelect=document.createElement('select');
@@ -815,7 +826,6 @@ export function mountBoard3D(container, source, options = {}) {
   inspectSelect.onchange=()=>{
     inspectedLayer=inspectSelect.value||null;
     parts.visible=!inspectedLayer&&partsToggle.checked;silkGroup.visible=!inspectedLayer&&silkToggle.checked;
-    viaWalls.visible=!inspectedLayer;
     applyAppearance(appearance);
   };
   // A bounded, opt-in set of depth-tested terminal labels. The sprite material
@@ -962,7 +972,7 @@ export function mountBoard3D(container, source, options = {}) {
   scene.add(groupHighlight);
   let externalSelection = {};
   const netGlow=createNetGlow(THREE,{scene,objects:()=>pickables,colorForLayer:layerThreeColor,visible:(object,layer)=>{
-    if(inspectedLayer?layer!==inspectedLayer:layerEnabled.has(layer)&&!layerEnabled.get(layer))return false;
+    if(!object.userData?.identity?.startsWith('spike:via-barrel:')&&(inspectedLayer?layer!==inspectedLayer:layerEnabled.has(layer)&&!layerEnabled.get(layer)))return false;
     for(let node=object;node;node=node.parent)if(!node.visible&&node!==copperGroups.get(layer))return false;
     return true;
   }});
@@ -975,8 +985,8 @@ export function mountBoard3D(container, source, options = {}) {
     if(!hasSavedSelection(externalSelection)){netGlow.clear();groupGeometry.setDrawRange(0,0);selectionNotice.hidden=true;selectionNotice.style.display='none';highlight.visible=false;groupHighlight.visible=false;selectionAppearance.restore();syncExpansionFade();return{highlighted:0,matched:0,limited:false};}
     const netNames=selectionNetNames(externalSelection,board);if(netNames.size)ensureInternalCopper();const matches=selectionMatcher(externalSelection,board);selectionSubstrateMatches=matches(substrate.userData.record);selectionHasNets=netNames.size>0;
     if(pureNetSelection(externalSelection,netNames)){
-      selectionIsNetOnly=true;
       const result=countNetSelection(pickables,matches);selectionWorkload.netOnlyUpdates++;selectionWorkload.netRecordsScanned+=result.visitedRecords;selectionWorkload.netBoundsAvoided+=result.matchedRecords;
+      selectionIsNetOnly=result.matched>0;
       groupGeometry.setDrawRange(0,0);selectionNotice.hidden=true;selectionNotice.style.display='none';highlight.visible=false;groupHighlight.visible=false;
       selectionAppearance.update(matches,result.matched>0&&selectionDim,record=>netNames.has(record?.net),{...selectionDisplayStyle,expanded:explode.get()>0,netContext:netNames.size>0});
       syncExpansionFade();updateNetGlow(netNames);return {highlighted:Math.min(result.matched,selectionLimit),matched:result.matched,limited:result.matched>selectionLimit};
@@ -1086,7 +1096,7 @@ export function mountBoard3D(container, source, options = {}) {
     return new Promise((resolve,reject)=>{const abort=()=>finishDemoFace(new DOMException('Face selection was aborted.','AbortError'));pendingDemoFace={resolve,reject,signal,abort};signal?.addEventListener('abort',abort,{once:true});demoFaceText.textContent='Choose a flat component face for the demo display. Drag to orbit; press Escape to cancel.';demoFaceHint.hidden=false;renderer.domElement.style.cursor='crosshair';renderer.domElement.tabIndex=0;renderer.domElement.focus({preventScroll:true});});
   }
   function cancelDemoPointer(event){if(demoPointerId===null)return;const id=demoPointerId;demoPointerId=null;demoSurfaces.pointer(null,'cancel',{pointerId:id,clientY:event?.clientY||0,cancelled:true});controls.enabled=true;try{renderer.domElement.releasePointerCapture(id);}catch{}}
-  function demoPointerDown(event){if(demoPointerId!==null){event.preventDefault();event.stopImmediatePropagation();return;}if(measuring||panMode||pendingDemoFace||event.button!==0)return;const hit=demoHit(event);if(!demoSurfaces.isHit(hit))return;if(!demoSurfaces.pointer(hit,'press',event))return;event.preventDefault();event.stopImmediatePropagation();if(!active||!demoSurfaces.isHit(hit))return;demoPointerId=event.pointerId;controls.enabled=false;renderer.domElement.tabIndex=0;renderer.domElement.focus({preventScroll:true});try{renderer.domElement.setPointerCapture(event.pointerId);}catch{}}
+  function demoPointerDown(event){if(demoPointerId!==null){event.preventDefault();event.stopImmediatePropagation();return;}if(!demoSurfaces.hasSurfaces||measuring||panMode||pendingDemoFace||event.button!==0)return;const hit=demoHit(event);if(!demoSurfaces.isHit(hit))return;if(!demoSurfaces.pointer(hit,'press',event))return;event.preventDefault();event.stopImmediatePropagation();if(!active||!demoSurfaces.isHit(hit))return;demoPointerId=event.pointerId;controls.enabled=false;renderer.domElement.tabIndex=0;renderer.domElement.focus({preventScroll:true});try{renderer.domElement.setPointerCapture(event.pointerId);}catch{}}
   function demoPointerMove(event){if(demoPointerId!==event.pointerId)return;demoSurfaces.pointer(demoHit(event),'move',event);event.preventDefault();event.stopImmediatePropagation();}
   function demoPointerUp(event){if(demoPointerId!==event.pointerId)return;const id=demoPointerId;demoPointerId=null;demoSurfaces.pointer(demoHit(event),'release',event);controls.enabled=true;try{renderer.domElement.releasePointerCapture(id);}catch{}event.preventDefault();event.stopImmediatePropagation();}
   function demoPointerCancel(event){if(demoPointerId!==event.pointerId)return;cancelDemoPointer(event);event.preventDefault();event.stopImmediatePropagation();}
@@ -1160,28 +1170,76 @@ export function mountBoard3D(container, source, options = {}) {
   const intersectionObserver=observeRenderActivity(renderActivity,canvasHost);resize();syncEmbeddedPanelOffset();
   const analysisController = createAnalysisOverlayController({bounds:board.bounds,thickness,layers:board.layers||[]},{scene,invalidate,isActive:()=>active});
   const layoutFrame = requestAnimationFrame(() => { if (active) { resize(); if(!userAdjustedCamera)fit(); } });
-  const projectAnchor=createAnchorProjector(THREE,{objects:()=>pickables,camera,rect:()=>renderer.domElement.getBoundingClientRect(),positionToWorld:(position,side)=>{const [x,y]=world([position.x,position.y]);return new THREE.Vector3(x,y,side==='back'?bottom+explode.offset('B.Cu'):top+explode.offset('F.Cu'));}});
+  function reviewPoint(position,side){
+    const [x,y]=world([position.x,position.y]);
+    return new THREE.Vector3(x,y,side==='back'?bottom+explode.offset('B.Cu'):top+explode.offset('F.Cu'));
+  }
+  const projectAnchor=createAnchorProjector(THREE,{objects:()=>pickables,camera,rect:()=>renderer.domElement.getBoundingClientRect(),positionToWorld:reviewPoint});
+  let reviewFrame;
   let activeAnchor=null,anchorSignature='',viewSignature='';
   function notifyAnchor(){if(!activeAnchor)return;const point=projectAnchor(activeAnchor),signature=JSON.stringify(point);if(signature!==anchorSignature){anchorSignature=signature;options.onAnchor?.({anchor:activeAnchor,point});}}
   function notifyView(){const rect=renderer.domElement.getBoundingClientRect(),signature=JSON.stringify([camera.matrixWorld.elements,camera.projectionMatrix.elements,rect.left,rect.top,rect.width,rect.height]);if(signature!==viewSignature){viewSignature=signature;options.onViewChange?.();}notifyAnchor();}
+  const drawScene=()=>renderer.render(scene,camera);
+  function isDenseNetFocus(){
+    return selectionIsNetOnly&&selectionDisplayStyle.mode==='dim'&&!inspectedLayer&&
+      appearance==='realistic'&&explode.get()===0&&useNetMotionPreview;
+  }
+  function drawNetMotionPreview(){
+    // During camera gestures, draw the selected copper overlay once. Defer
+    // the dim copper beneath it and the fine drill tessellation until settle.
+    // Keep Edge.Cuts and mechanical openings in the temporary substrate.
+    if(motionSubstrate===undefined&&!substrate.castShadow){
+      motionSubstrate=outerWorld.length+mechanicalHoleWorld.reduce((count,loop)=>count+loop.length,0)<=4096
+        ? extrudeBoardSubstrate(THREE,outerWorld,mechanicalHoleWorld,substratePose.depth,Earcut.triangulate) : null;
+      if(motionSubstrate)resources.track(motionSubstrate);
+    }
+    const hidden=[];
+    for(const group of [...copperGroups.values(),viaWalls,edges])if(group.visible){hidden.push(group);group.visible=false;}
+    if(motionSubstrate&&!substrate.castShadow)substrate.geometry=motionSubstrate;
+    try{netGlow.renderMotion(drawScene);}
+    finally{
+      substrate.geometry=substrateGeometry;
+      for(const group of hidden)group.visible=true;
+    }
+  }
   function drawFrame(){
     expansionMotion.resume();if(!active||contextLost||document.hidden)return;
     const interactive=cameraMoving&&!measuring;
+    const denseNet=isDenseNetFocus();
+    // Dense dimmed copper already has its own contrast and selection pass.
+    // Keep it on the direct path at rest as well as during input. This avoids
+    // switching shader targets on first zoom and frees inactive render targets.
+    const directInspection=denseNet&&!['presentation','photoreal-fast'].includes(quality);
+    if(directInspection&&pipeline){disposePipeline();inspectionSuspendedPipeline=true;}
+    else if(!directInspection&&inspectionSuspendedPipeline&&!interactive){
+      inspectionSuspendedPipeline=false;
+      if(!pipeline){try{createPipeline();sizeViewport();}catch{fallbackQuality('Enhanced quality is unavailable on this graphics device. Balanced rendering is active.');}}
+    }
+    const netPreview=interactive&&denseNet;
     if(!interactive)modelUpdates.flush();
     controls.update();
-    applyDrawingBuffer(interactive);
+    const distanceSq=camera.position.distanceToSquared(controls.target);
+    // A dolly exposes more selected copper per pixel. Keep a fixed, smaller
+    // framebuffer for the rest of this zoom gesture, then restore exact DPR.
+    if(netPreview&&lastCameraDistanceSq&&Math.abs(distanceSq/lastCameraDistanceSq-1)>.002)zoomMotion=true;
+    lastCameraDistanceSq=distanceSq;
+    applyDrawingBuffer(interactive,netPreview?(zoomMotion?160000:300000):600000);
     silkDetail.sync({moving:cameraMoving||expansionMotion.running()});demoSurfaces.sync();if(demoPointerId!==null&&!demoSurfaces.hasActivePointer)cancelDemoPointer();updateMeasurementGraphics();
     if(interactive)terminalLabels.visible=false;else updateTerminalLabels();
     let rendered=false;shaderFailure=false;try{
       if(pipeline&&!interactive){pipeline.composer.render();if(shaderFailure||!graphicsHealth.check())throw Error('Enhanced rendering failed.');}
-      else {renderer.render(scene,camera);if(shaderFailure)throw Error('Board rendering shader failed.');}
+      else {
+        if(netPreview)drawNetMotionPreview();
+        else renderer.render(scene,camera);
+        if(shaderFailure)throw Error('Board rendering shader failed.');
+      }
       renderCount++;rendered=true;
     }catch{
       if(shaderFailure&&analysisController.useColorFallback()){shaderFailure=false;invalidate();}
       else if(pipeline&&!interactive){fallbackQuality('Enhanced rendering could not complete. Balanced rendering is active.');invalidate();}
       else graphicsNotice('The graphics device could not draw this view. Try Low quality or reopen 3D.');
     }
-    if(rendered){drawMeasurementLens();notifyView();}
+    if(rendered){drawMeasurementLens();notifyView();reviewFrame?.();}
   }
   const onContextLost=event=>{cancelDemoPointer();finishDemoFace(new DOMException('The graphics context was interrupted.','AbortError'));event.preventDefault();contextLost=true;renderActivity.setState({contextAvailable:false});qualitySelect.disabled=true;graphicsNotice('The graphics context was interrupted. The board and selection are retained while the browser recovers.',true);};
   const onContextRestored=()=>{if(!active)return;contextLost=false;renderActivity.setState({contextAvailable:true});qualitySelect.disabled=false;disposePipeline();environment?.dispose();environment=createEnvironment();scene.environment=environment?.texture||null;renderer.shadowMap.needsUpdate=true;quality='balanced';presentation.apply(false);updateBackground();qualitySelect.value=quality;host.dataset.quality=quality;graphicsNotice('Graphics restored. Balanced rendering is active; High quality can be selected again.');sizeViewport();invalidate();};
@@ -1206,6 +1264,7 @@ export function mountBoard3D(container, source, options = {}) {
       if(next.side!==objectVisibility.side||JSON.stringify(next.hiddenTypes)!==JSON.stringify(objectVisibility.hiddenTypes))userAdjustedCamera=true;
       objectVisibility=next;
       for(const {mesh,type,layer}of visibilityRecords)mesh.visible=objectVisibility.visible(type,layer);
+      syncViaVisibility();
       updateComponentVisibility();
       setSelection(externalSelection);
       return {hiddenTypes:[...objectVisibility.hiddenTypes],side:objectVisibility.side,supportedTypes:[...objectVisibility.supportedTypes],unsupportedTypes:[...objectVisibility.unsupportedTypes]};
@@ -1246,6 +1305,16 @@ export function mountBoard3D(container, source, options = {}) {
     },
     clearSelection,
     projectAnchor,
+    subscribeReviewFrame(callback){
+      reviewFrame=callback;
+      return ()=>{if(reviewFrame===callback)reviewFrame=undefined;};
+    },
+    focusReviewPoint(position,side){
+      if(!active||![position?.x,position?.y].every(n=>Number.isFinite(n)&&Math.abs(n)<=1e6))return false;
+      const target=reviewPoint(position,side);
+      const offset=camera.position.clone().sub(controls.target);
+      return this.setCameraState({position:target.clone().add(offset).toArray(),target:target.toArray(),up:camera.up.toArray()});
+    },
     setAnchor(anchor){activeAnchor=anchor&&typeof anchor==='object'?anchor:null;anchorSignature='';if(activeAnchor)notifyAnchor();else options.onAnchor?.({anchor:null,point:null});},
     setSelectionDim(enabled){selectionDim=Boolean(enabled);setSelection(externalSelection);return selectionDim;},
     setSelectionStyle(value){const next=selectionStyle(value);if(selectionDim&&next.mode===selectionDisplayStyle.mode&&next.color===selectionDisplayStyle.color)return {...next};selectionDim=true;selectionDisplayStyle=next;setSelection(externalSelection);return {...next};},

@@ -30,3 +30,8 @@ export function configureCopperDepth(material,role,surface='all'){
  material.customProgramCacheKey=()=>key+'|copper-log-depth-v2:'+role+':'+surface;
  return material;
 }
+
+/** Saved plated walls appear only when their depth span meets visible copper. */
+export function viaIntersectsLayers(span,layers){
+ return layers.some(({z})=>z>=span.zMin&&z<=span.zMax);
+}

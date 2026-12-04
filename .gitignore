@@ -9,3 +9,5 @@ Thumbs.db
 
 # Native KiCad per-machine viewing preferences
 *.kicad_prl
+/.benchmark-tmp/
+/.release-tmp/

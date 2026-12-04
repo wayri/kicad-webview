@@ -5,7 +5,7 @@ import {createRequire} from 'node:module';
 import path from 'node:path';
 import {createExplodeView,createExplodeOverlayGuard} from '../engine/spike/explodeView.mjs';
 import {selectionGesture} from '../engine/spike/selectionGesture.mjs';
-import {copperDepthPolicy,copperCapMaterials} from '../engine/spike/copperDepth.mjs';
+import {copperDepthPolicy,copperCapMaterials,viaIntersectsLayers} from '../engine/spike/copperDepth.mjs';
 import {createSelectionAppearance} from '../engine/spike/selectionAppearance.mjs';
 import {createTranslucentAppearance} from '../engine/spike/translucentAppearance.mjs';
 const require=createRequire(import.meta.url),THREE=process.env.KICAD_WEB_BUILD_DEPS?require(path.join(process.env.KICAD_WEB_BUILD_DEPS,'three')):require('three');
@@ -63,4 +63,14 @@ test('extruded cap/wall material arrays survive source-colored selection and tra
  const selection=createSelectionAppearance(THREE,()=>[mesh]);selection.update(record=>record.net==='GND',true,record=>record.net==='GND',{mode:'bright',color:'source'});assert.ok(Array.isArray(mesh.material));assert.equal(mesh.material[0].polygonOffsetFactor,-1);assert.equal(mesh.material[1].polygonOffset,false);selection.restore();assert.equal(mesh.material,materials);
  const translucent=createTranslucentAppearance();translucent.add(mesh,'component');translucent.setEnabled(true);assert.ok(Array.isArray(mesh.material));translucent.setEnabled(false);assert.equal(mesh.material,materials);assert.equal(materials[1].polygonOffset,false);
  translucent.dispose();selection.dispose();geometry.dispose();materials.forEach(material=>material.dispose());
+});
+
+test('via barrel visibility follows actual copper elevations',()=>{
+ const front=plan.layers[0],inner=plan.layers[1],back=plan.layers.at(-1);
+ const blind={zMin:inner.z,zMax:front.z};
+ const through={zMin:back.z,zMax:front.z};
+ assert.equal(viaIntersectsLayers(blind,[inner]),true);
+ assert.equal(viaIntersectsLayers(blind,[back]),false);
+ assert.equal(viaIntersectsLayers(through,[back]),true);
+ assert.equal(viaIntersectsLayers(through,[]),false);
 });

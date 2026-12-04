@@ -14,6 +14,20 @@ test('hidden layers stay hidden, copper fills remain faint, source colors and li
  const glow=createNetGlow(THREE,{scene,objects:()=>[zone],visible:()=>shown,colorForLayer:()=>0xff0000,maxInstances:1});glow.update(new Set(['GND']));assert.equal(glow.stats().instances,0);shown=true;glow.update(new Set(['GND']),{color:'source'});const overlay=scene.getObjectByName('Selected net shine-through').children[0];assert.ok(overlay.material.opacity<.2);assert.equal(overlay.material.color.getHex(),0xff0000);assert.equal(glow.stats().instances,1);shown=false;glow.update(new Set(['GND']),{color:'source'});assert.equal(glow.stats().instances,0);assert.equal(overlay.visible,false);glow.dispose();geometry.dispose();material.dispose();
 });
 
+test('large selected fills keep their outline in motion and restore the fill after a draw failure',()=>{
+ const scene=new THREE.Scene(),geometry=new THREE.PlaneGeometry(10,10,24,24),material=new THREE.MeshBasicMaterial();
+ const zone=new THREE.Mesh(geometry,material);zone.userData.record={type:'Zone',layer:'F.Cu',net:'GND'};scene.add(zone);
+ const glow=createNetGlow(THREE,{scene,objects:()=>[zone]});glow.update(new Set(['GND']));
+ const [fill,outline]=scene.getObjectByName('Selected net shine-through').children;
+ assert.equal(fill.visible,true);assert.equal(outline.visible,true);
+ assert.throws(()=>glow.renderMotion(()=>{
+  assert.equal(fill.visible,false);assert.equal(outline.visible,true);
+  throw Error('render interrupted');
+ }),/render interrupted/);
+ assert.equal(fill.visible,true);assert.equal(outline.visible,true);
+ glow.dispose();geometry.dispose();material.dispose();
+});
+
 test('net shine-through uses layer colors while via barrels remain gold in either style',()=>{
  const scene=new THREE.Scene(),geometry=new THREE.BoxGeometry(),material=new THREE.MeshBasicMaterial();
  const track=new THREE.Mesh(geometry,material);track.userData={identity:'spike:copper-track:F.Cu:t',record:{type:'Track',net:'GND'}};

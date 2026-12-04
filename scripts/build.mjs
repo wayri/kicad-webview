@@ -75,6 +75,8 @@ for (const [source, target] of [
   ['docs/RELEASE-1.2.4.md','RELEASE-1.2.4.md'],
   ['docs/RELEASE-1.2.5.md','RELEASE-1.2.5.md'],
   ['docs/RELEASE-1.2.6.md','RELEASE-1.2.6.md'],
+  ['docs/RELEASE-1.2.7.md','RELEASE-1.2.7.md'],
+  ['docs/RENDERER-COMPARISON.md','RENDERER-COMPARISON.md'],
   ['docs/RELEASE-1.1.1.md','RELEASE-1.1.1.md'],
   ['docs/QA-1.1.0.md','QA-1.1.0.md'],
   ['docs/QA-1.0.0.md','QA-1.0.0.md'],

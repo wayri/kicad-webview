@@ -231,7 +231,28 @@ export declare class DemoController extends EventTarget {
 
 export * from './hierarchy.js';
 
-export interface StandaloneHTMLOptions { viewerScript: string; licenseText: string; files: {path: string; bytes: Uint8Array}[]; title?: string; view?: DrawingView; theme?: Theme; highlightStyle?: HighlightMode; highlightColor?: HighlightColor; appearance?: BoardAppearance; }
+export type CommentSeverity = 'info'|'minor'|'major'|'critical';
+export type CommentState = 'open'|'resolved'|'skipped'|'wont-fix';
+export interface ReviewAnchor {
+  path: string; view?: 'schematic'|'pcb'|'3d'; sha256?: string; revision?: string; repository?: string;
+  instancePath?: string; uuid?: string; pinNumber?: string; reference?: string; netName?: string;
+  position?: {x:number;y:number}; area?: {x:number;y:number;width:number;height:number}; side?: 'back';
+}
+export interface ReviewComment {
+  id:string; text:string; author?:string; createdAt?:string; severity?:CommentSeverity; state?:CommentState;
+  anchor?:ReviewAnchor|null; capture?:{mime:'image/png';dataUrl:string}; unavailable?:boolean;
+}
+export interface ReviewDocument { format:'kicad-webview-review'; version:1; comments:ReviewComment[] }
+export type ReviewInput = string | readonly ReviewComment[] | {format?:string;version?:number;comments:readonly unknown[];sources?:readonly {path:string;sha256:string}[]} | {schemaVersion:1;annotations:readonly unknown[]};
+export interface ReviewPanel {
+  setReview(input: ReviewInput):void;
+  show(open:boolean):void;
+  dispose():void;
+}
+export declare function parseReview(input:ReviewInput):ReviewDocument;
+export declare function attachReviewPanel(viewer:KiCadViewer,options?:{review?:ReviewInput;open?:boolean;
+  send?:(message:{text:string;severity:CommentSeverity;anchor:ReviewAnchor|null})=>ReviewComment|Promise<ReviewComment>}):ReviewPanel;
+export interface StandaloneHTMLOptions { viewerScript: string; licenseText: string; files: {path: string; bytes: Uint8Array}[]; title?: string; view?: DrawingView; theme?: Theme; highlightStyle?: HighlightMode; highlightColor?: HighlightColor; appearance?: BoardAppearance; review?: ReviewInput; }
 /** Generate an offline HTML string in caller memory. Include the matching viewer script, license and source notices. */
 export declare function createStandaloneHTML(options: StandaloneHTMLOptions): string;
 

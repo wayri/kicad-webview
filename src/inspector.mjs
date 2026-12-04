@@ -390,7 +390,8 @@ export function createInspector(viewer) {
     area.append(label, list); properties.append(area); api.layerSection = area;
   }
   function updateResults() {
-    const query = search.value?.trim().toLowerCase().slice(0, 200) || '', matches = model.parts.filter(part => [part.reference,part.value,part.footprint,...(part.savedComponentClasses||[]),...classNames(part.classAssignments,'component')].join(' ').toLowerCase().includes(query));
+    const query = search.value?.trim().toLowerCase().slice(0, 200);
+    const matches = query ? model.parts.filter(part => [part.reference,part.value,part.footprint,...(part.savedComponentClasses||[]),...classNames(part.classAssignments,'component')].join(' ').toLowerCase().includes(query)) : model.parts;
     resultCount.textContent = `${matches.length} ${matches.length === 1 ? 'part' : 'parts'}${matches.length > MAX_RESULTS ? ' · showing first 100' : ''}${model.warnings.length ? ' · bounded source index' : ''}`;
     results.replaceChildren(...matches.slice(0, MAX_RESULTS).map(part => {
       const node = button(`Select ${part.reference || part.uuid || 'part'}`, () => selectRecord(part, true)); node.replaceChildren(make('strong', '', part.reference || 'Unreferenced part'), make('small', '', [part.value, part.footprint].filter(Boolean).join(' · ')));
@@ -487,7 +488,7 @@ export function createInspector(viewer) {
       const node = button(`Unfold bus ${bus.name} (${bus.members.length})`, () => selectBus(bus, { locate: true }));
       return node;
     }) : [];
-    const found = model.nets.filter(net => (net.name+' '+classNames(net.classAssignments,'net').join(' ')).toLowerCase().includes(query));
+    const found = query ? model.nets.filter(net => (net.name+' '+classNames(net.classAssignments,'net').join(' ')).toLowerCase().includes(query)) : model.nets;
     netCount.textContent = found.length + ' nets' + (busRows.length ? ` · ${busRows.length} ${busRows.length === 1 ? 'bus' : 'buses'}` : '') + (found.length > MAX_RESULTS ? ' · showing first 100' : '') + (viewer.kind === 'schematic' ? ' · per-file saved connectivity' : '');
     netResults.replaceChildren(...busRows, ...found.slice(0, MAX_RESULTS).map(net => { const node = button('Select net ' + net.name, () => selectNet(net.id, { locate: true })); node.disabled = !net.primitives.length; return node; }));
   }
@@ -513,12 +514,17 @@ export function createInspector(viewer) {
   viewer.surface.addEventListener?.('keydown', escape);
   search.oninput = updateResults; netSearch.oninput = updateNetResults; netToggle.onchange = () => { highlight(selected); renderProperties(); };
   function syncRenderer() {
-    highlight(selected);
-    updateNetResults();
+    const renderer = viewer.renderer;
     netToggle.disabled = !['pcb', 'schematic', '3d'].includes(viewer.view);
-    labelToggle.disabled = viewer.view !== 'pcb' || typeof viewer.renderer?.setNetNames !== 'function';
+    labelToggle.disabled = viewer.view !== 'pcb' || !renderer?.setNetNames;
     labelToggle.checked = labelsEnabled && !labelToggle.disabled;
-    if (!labelToggle.disabled) { viewer.renderer.setNetNames(model.nets); viewer.renderer.showNetNames = labelsEnabled; viewer.renderer.draw?.(); }
+    const labelsChanged = !labelToggle.disabled && !!renderer.showNetNames !== labelsEnabled;
+    if (labelsChanged) {
+      if (labelsEnabled) renderer.setNetNames(model.nets);
+      renderer.showNetNames = labelsEnabled;
+    }
+    if (selected || renderer?.netHighlight || labelsChanged || viewer.view === '3d') highlight(selected);
+    else renderer?.setNetHighlight?.(null);
   }
   labelToggle.onchange = () => { labelsEnabled = labelToggle.checked; syncRenderer(); };
   const api = { style, panel, search, results, resultCount, clearButton, closeButton, propertiesTab, partsTab, properties, partsPanel, netsTab, netSearch, netResults, powerTab, powerPanel, netToggle, layerSection: null,
@@ -527,7 +533,6 @@ export function createInspector(viewer) {
       model = value; selected = null; busIndex = null; cachedPowerTree = null; ++powerTicket;
       properties.scrollTop = 0; search.value = ''; netSearch.value = '';
       if (extrasModule && model?.kind === 'schematic' && model.ast) busIndex = extrasModule.buildSchematicBusIndex(model.ast, model.design, model.nets);
-      else if (model?.ast) ensureExtras().then(() => { if (!viewer.disposed && model === value) { updateNetResults(); if (selected) { highlight(selected); renderProperties(); } } });
       updateResults(); updateNetResults(); renderProperties();
       if (activeTab === 'power') renderPowerPanel();
     },
