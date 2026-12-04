@@ -346,7 +346,10 @@
 
       listen('click',e=>{if(e.pointerType==='touch'&&this.touchNetPick?.(e))return;const r=this.canvas.getBoundingClientRect(),at=this.viewport.camera.screen_to_world({x:e.clientX-r.left,y:e.clientY-r.top});const hit=this.query(at)[0];this.select(hit?{primitive:hit,context:{uuid:hit.uuid,reference:hit.reference,kind:hit.kind,name:hit.name,pinNumber:hit.pinNumber,pinName:hit.pinName,ownerUuid:hit.ownerUuid,connectPoint:hit.connectPoint,parent:hit.ownerUuid?{uuid:hit.ownerUuid}:null}}:null,{multi:Boolean(e.ctrlKey||e.metaKey||e.shiftKey)});});
 
-      listen('wheel',e=>{e.preventDefault();const r=this.canvas.getBoundingClientRect(),p={x:e.clientX-r.left,y:e.clientY-r.top},c=this.viewport.camera,before=c.screen_to_world(p);c.zoom=Math.max(.001,Math.min(10000,c.zoom* Math.exp(-Math.max(-100,Math.min(100,e.deltaY))*.004)));const after=c.screen_to_world(p);c.center.x+=before.x-after.x;c.center.y+=before.y-after.y;if(typeof setTimeout==='function'){this.wheelMotion=true;if(this.motionTimer!==null)clearTimeout(this.motionTimer);this.motionTimer=setTimeout(()=>{this.motionTimer=null;this.wheelMotion=false;this.requestDraw();},this.webgl?84:this.primitives.length>=DENSE_PREVIEW_MIN_PRIMITIVES?280:120);}this.requestDraw();},{passive:false});
+      listen('wheel',e=>{e.preventDefault();const r=this.canvas.getBoundingClientRect(),p={x:e.clientX-r.left,y:e.clientY-r.top},c=this.viewport.camera,before=c.screen_to_world(p);c.zoom=Math.max(.001,Math.min(10000,c.zoom* Math.exp(-Math.max(-100,Math.min(100,e.deltaY))*.004)));const after=c.screen_to_world(p);c.center.x+=before.x-after.x;c.center.y+=before.y-after.y;
+        this.queueWheelSettle(e.timeStamp);
+        this.requestDraw();
+      },{passive:false});
 
       listen('contextmenu',e=>e.preventDefault());
 
@@ -682,6 +685,18 @@
         if(this.selected&&!this.netHighlight&&this.geometryVisible(this.selected)&&(!this.selected.layer||this.visibleLayers.has(this.selected.layer))&&(!this.focusedLayer||this.layerFocusMode!=='isolate'||this.selected.layer===this.focusedLayer)&&(!this.netHighlight||!this.isolateNet||this.netPrimitives.has(this.selected))){const b=bounds([this.selected],true);if(b){const a=c.world_to_screen(b);ctx.strokeStyle='#80f0b7';ctx.lineWidth=2;ctx.setLineDash([4,3]);ctx.strokeRect(a.x-4,a.y-4,(c.flipped?-1:1)*b.w*c.zoom+8,b.h*c.zoom+8);ctx.setLineDash([]);}}
         return true;
       }catch{this.webglFailed=true;this.webgl?.dispose();this.webgl=null;return false;}
+    }
+    queueWheelSettle(timeStamp){
+      if(typeof setTimeout!=='function')return;
+      const gap=timeStamp-this.lastWheelTime;
+      this.lastWheelTime=timeStamp;
+      // Keep preview frames in a burst. Allow a quiet frame before the
+      // exact redraw, with extra room for slower wheel event streams.
+      const gpuDelay=gap>0&&gap<144?Math.min(124,Math.max(48,gap+16)):48;
+      const delay=this.webgl?gpuDelay:this.primitives.length>=DENSE_PREVIEW_MIN_PRIMITIVES?280:120;
+      this.wheelMotion=true;
+      if(this.motionTimer!==null)clearTimeout(this.motionTimer);
+      this.motionTimer=setTimeout(()=>{this.motionTimer=null;this.wheelMotion=false;this.requestDraw();},delay);
     }
     requestDraw(){
       if(this.disposed||this.frameRequest!==null)return;

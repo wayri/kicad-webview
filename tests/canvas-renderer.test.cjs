@@ -150,6 +150,30 @@ test('gesture snapshots are coalesced, capped, reused and released',()=>{
  canvas.dispose();assert.equal(disposed,1);assert.equal(snapshot.width*snapshot.height,1);assert.equal(canvas.motionSnapshot,null);assert.equal(canvas.motionTimer,null);
 });
 
+test('WebGL wheel bursts adapt to input gaps and finish with one exact frame at the final camera',()=>{
+ let frame,timer,delay;
+ const {canvas,listeners}=runtime(1,{
+   requestAnimationFrame:fn=>(frame=fn,1),cancelAnimationFrame:()=>{frame=null;},
+   setTimeout:(fn,ms)=>(timer=fn,delay=ms,1),clearTimeout:()=>{timer=null;},
+ });
+ const painted=[];
+ canvas.webgl={dispose(){}};
+ canvas.drawWebGL=moving=>{painted.push(moving);return true;};
+ const wheel=timeStamp=>listeners.get('wheel')({timeStamp,clientX:400,clientY:300,deltaY:-15,preventDefault(){}});
+ wheel(1000);assert.equal(delay,48);frame();
+ wheel(1032);assert.equal(delay,48);frame();
+ wheel(1078);assert.equal(delay,62);frame();
+ wheel(1135);assert.equal(delay,73);frame();
+ assert.deepEqual(painted,[true,true,true,true]);
+ const camera=canvas.cameraState();
+ timer();frame();
+ assert.deepEqual(painted,[true,true,true,true,false]);
+ assert.deepEqual(canvas.cameraState(),camera);
+ assert.equal(canvas.wheelMotion,false);
+ wheel(2500);assert.equal(delay,48);
+ canvas.dispose();assert.equal(timer,null);
+});
+
 test('dense motion previews bound context painting while preserving saved picks and selected detail',()=>{
  let frame,timer,created=0,scheduled=0,labels=0;
  class Motion{constructor(){created++;}}
