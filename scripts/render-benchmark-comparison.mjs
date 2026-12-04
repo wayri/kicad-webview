@@ -3,10 +3,10 @@ import assert from 'node:assert/strict';
 import {readFileSync, writeFileSync} from 'node:fs';
 
 const file = path => new URL(path, import.meta.url);
-const dataset = JSON.parse(readFileSync(file('../docs/benchmarks/webview-layout-matrix.json'), 'utf8'));
+const dataset = JSON.parse(readFileSync(file('../docs/benchmarks/webview-adaptive-zoom-matrix.json'), 'utf8'));
 const readme = file('../README.md');
-const report = file('../docs/benchmarks/webview-layout-trials.md');
-const chart = file('../docs/images/benchmark-layout-matrix.svg');
+const report = file('../docs/benchmarks/webview-adaptive-zoom-trials.md');
+const chart = file('../docs/images/benchmark-adaptive-zoom.svg');
 const start = '<!-- benchmark tables:start -->';
 const end = '<!-- benchmark tables:end -->';
 const dash = '\u2014';
@@ -128,26 +128,42 @@ ${lines.join('\n')}
 `;
 }
 
+const individualTrials = Object.entries(dataset.fixtures).map(([boardId, board]) => ({
+  name: board.name,
+  groups: sections.map(([title, fields]) => ({
+    title,
+    headings: ['Round', 'Viewer', ...fields.map(([name]) => name)],
+    rows: dataset.trials.filter(trial => trial.fixture === boardId)
+      .map(trial => [trial.trial + 1, dataset.engines[trial.name].name, ...fields.map(([, get]) => get([trial]))]),
+  })),
+}));
+
 function renderTrialReport() {
   const intro = [
     '# PCB Layout benchmark trials', '',
     'Every trial in the complete matrix is listed in execution order. Each board ran three rounds with the five builds in rotated order. Round numbers start at 1.', '',
     'Selection timings use the WebView footprint API and are available for both WebView builds. A dash indicates an unmeasured case. Peak RAM is the sampled sum of Chrome process working sets, which can count shared pages more than once.', '',
-    '[README medians](../../README.md#performance-benchmarks) | [Method](../RENDERER-COMPARISON.md#complete-layout-matrix) | [Raw GPU samples, timing data and hashes](webview-layout-matrix.json)', '',
+    '[README medians](../../README.md#performance-benchmarks) | [Method](../RENDERER-COMPARISON.md#adaptive-wheel-settle) | [Raw GPU samples, timing data and hashes](webview-adaptive-zoom-matrix.json)', '',
   ];
-  for (const [boardId, board] of Object.entries(dataset.fixtures)) {
-    const trials = dataset.trials.filter(trial => trial.fixture === boardId);
+  for (const board of individualTrials) {
     intro.push(`## ${board.name}`, '');
-    for (const [title, fields] of sections) {
-      intro.push(`### ${title}`, '', markdownRow(['Round', 'Viewer', ...fields.map(([name]) => name)]),
-        markdownRow(['---:', '---', ...fields.map(() => '---:')]));
-      for (const trial of trials) {
-        intro.push(markdownRow([trial.trial + 1, dataset.engines[trial.name].name, ...fields.map(([, get]) => get([trial]))]));
-      }
-      intro.push('');
+    for (const {title, headings, rows} of board.groups) {
+      intro.push(`### ${title}`, '', markdownRow(headings),
+        markdownRow(['---:', '---', ...headings.slice(2).map(() => '---:')]),
+        ...rows.map(markdownRow), '');
     }
   }
   return intro.join('\n');
+}
+
+if (process.argv.includes('--site-data')) {
+  const summaries = tables.map(({title, headings, groups}) => ({
+    title, headings: headings.slice(1), groups: groups.map(group => ({
+      name: group.name, rows: group.rows.map(row => row.slice(1)),
+    })),
+  }));
+  console.log(JSON.stringify({trials: dataset.trials.length, sections: summaries, individualTrials}));
+  process.exit(0);
 }
 
 const source = readFileSync(readme, 'utf8');
