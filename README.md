@@ -92,9 +92,11 @@ node skills/kicad-webview-live-preview/scripts/live_preview.mjs /path/to/kicad-p
 
 ## Performance Benchmarks
 
-![Three-board PCB Layout benchmark for the optimized WebView candidate, KiCanvas, Huaqiu ECAD Viewer SDK and KiCad Prism](docs/images/benchmark-marble-render-comparison.svg)
+**45 trials across three boards.** Each board compares the optimized WebView candidate, published WebView 1.2.7, KiCanvas, Huaqiu ECAD Viewer SDK, and the KiCad Prism browser engine. The image and tables report medians of all three rounds per board and build.
 
-On Marble, the candidate reduced median final post-zoom draw time from **304 ms to 101 ms** and retained JavaScript heap from **256.6 MiB to 204.2 MiB** against published WebView 1.2.7. Sampled peak Chrome working set changed from **1662.7 MiB to 1563.6 MiB**. The final GPU draw took **13.88 ms** versus **9.64 ms** on 1.2.7. Timings below use a local candidate build from this source, alongside the three comparison engines.
+[Every recorded trial](docs/benchmarks/webview-layout-trials.md) | [Raw GPU sampling and engine hashes](docs/benchmarks/webview-layout-matrix.json) | [Method and earlier comparisons](docs/RENDERER-COMPARISON.md#complete-layout-matrix)
+
+![Complete five-build PCB Layout comparison on KERO, OLIMEX and Marble](docs/images/benchmark-layout-matrix.svg)
 
 <!-- benchmark tables:start -->
 
@@ -102,61 +104,73 @@ On Marble, the candidate reduced median final post-zoom draw time from **304 ms 
 
 | Board | Viewer | Ready | JS heap | Peak RAM¹ | Wheel response p95 | Final draw | Part select p50 / p95 |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| KERO Encoder | WebView optimized candidate | 162 ms | 10.1 MiB | 816.2 MiB | 17.5 ms | 107 ms | 0.6 ms / 1.3 ms |
-| KERO Encoder | KiCanvas | 171 ms | 5.0 MiB | 896.2 MiB | 17.9 ms | 17 ms | — |
-| KERO Encoder | Huaqiu ECAD Viewer SDK | 211 ms | 7.2 MiB | 940.6 MiB | 17 ms | 10 ms | — |
-| KERO Encoder | KiCad Prism browser engine | 268 ms | 9.0 MiB | 904.0 MiB | 16.9 ms | 11 ms | — |
-| OLIMEX ESP32-P4-DevKit Rev D1 | WebView optimized candidate | 268 ms | 23.9 MiB | 933.6 MiB | 17.3 ms | 116 ms | 2.8 ms / 4.7 ms |
-| OLIMEX ESP32-P4-DevKit Rev D1 | KiCanvas | 506 ms | 10.4 MiB | 1135.6 MiB | 17.3 ms | 11 ms | — |
-| OLIMEX ESP32-P4-DevKit Rev D1 | Huaqiu ECAD Viewer SDK | 350 ms | 11.6 MiB | 1020.7 MiB | 17.4 ms | 16 ms | — |
-| OLIMEX ESP32-P4-DevKit Rev D1 | KiCad Prism browser engine | 454 ms | 20.6 MiB | 1044.2 MiB | 17.1 ms | 11 ms | — |
-| Berkeley Lab Marble | WebView optimized candidate | 2.26 s | 204.2 MiB | 1563.6 MiB | 25.5 ms | 101 ms | 17.2 ms / 20.9 ms |
-| Berkeley Lab Marble | WebView 1.2.7 | 2.64 s | 256.6 MiB | 1662.7 MiB | 24.1 ms | 304 ms | 9.7 ms / 23.8 ms |
-| Berkeley Lab Marble | KiCanvas | 10.33 s | 97.5 MiB | 1791.8 MiB | 25.4 ms | 11 ms | — |
-| Berkeley Lab Marble | Huaqiu ECAD Viewer SDK | 8.77 s | 94.5 MiB | 1684.5 MiB | 23.1 ms | 18 ms | — |
-| Berkeley Lab Marble | KiCad Prism browser engine | 3.21 s | 100.2 MiB | 2139.3 MiB | 23.4 ms | 15 ms | — |
+| KERO Encoder | WebView optimized candidate | 207 ms | 10.1 MiB | 800.8 MiB | 23.7 ms | 107 ms | 0.4 ms / 1.1 ms |
+| KERO Encoder | WebView 1.2.7 | 191 ms | 10.1 MiB | 827.7 MiB | 16.9 ms | 143 ms | 0.4 ms / 1.1 ms |
+| KERO Encoder | KiCanvas | 305 ms | 5.0 MiB | 807.0 MiB | 17.4 ms | 17 ms | — |
+| KERO Encoder | Huaqiu ECAD Viewer SDK | 170 ms | 7.2 MiB | 847.2 MiB | 17.3 ms | 11 ms | — |
+| KERO Encoder | KiCad Prism browser engine | 267 ms | 9.0 MiB | 901.0 MiB | 17.5 ms | 10 ms | — |
+| OLIMEX ESP32-P4-DevKit Rev D1 | WebView optimized candidate | 356 ms | 23.9 MiB | 954.4 MiB | 16.9 ms | 105 ms | 3.7 ms / 5.3 ms |
+| OLIMEX ESP32-P4-DevKit Rev D1 | WebView 1.2.7 | 401 ms | 23.9 MiB | 917.0 MiB | 16.9 ms | 140 ms | 3.1 ms / 4.7 ms |
+| OLIMEX ESP32-P4-DevKit Rev D1 | KiCanvas | 670 ms | 10.4 MiB | 995.0 MiB | 17.5 ms | 17 ms | — |
+| OLIMEX ESP32-P4-DevKit Rev D1 | Huaqiu ECAD Viewer SDK | 449 ms | 11.6 MiB | 952.9 MiB | 17.3 ms | 13 ms | — |
+| OLIMEX ESP32-P4-DevKit Rev D1 | KiCad Prism browser engine | 483 ms | 20.6 MiB | 967.4 MiB | 16.9 ms | 9 ms | — |
+| Berkeley Lab Marble | WebView optimized candidate | 2.38 s | 204.2 MiB | 1590.3 MiB | 16.9 ms | 107 ms | 11.9 ms / 14.5 ms |
+| Berkeley Lab Marble | WebView 1.2.7 | 2.06 s | 256.6 MiB | 1699.9 MiB | 17 ms | 294 ms | 12.2 ms / 15.8 ms |
+| Berkeley Lab Marble | KiCanvas | 8.06 s | 97.5 MiB | 1787.5 MiB | 18 ms | 12 ms | — |
+| Berkeley Lab Marble | Huaqiu ECAD Viewer SDK | 7.22 s | 94.5 MiB | 1737.2 MiB | 17.4 ms | 13 ms | — |
+| Berkeley Lab Marble | KiCad Prism browser engine | 2.94 s | 100.2 MiB | 2243.2 MiB | 17.7 ms | 14 ms | — |
 
 ### Wheel and pan frame pacing
 
 | Board | Viewer | Wheel FPS | Wheel p95 / p99 | Wheel >33 ms | Pan FPS | Pan p95 / p99 | Pan >33 ms |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| KERO Encoder | WebView optimized candidate | 120.5 | 8.6 ms / 8.7 ms | 0.00% | 120.5 | 8.6 ms / 8.7 ms | 0.00% |
-| KERO Encoder | KiCanvas | 120.5 | 8.6 ms / 8.7 ms | 0.00% | 120.5 | 8.6 ms / 8.7 ms | 0.00% |
-| KERO Encoder | Huaqiu ECAD Viewer SDK | 120.5 | 8.6 ms / 8.7 ms | 0.00% | 120.5 | 8.6 ms / 8.7 ms | 0.00% |
+| KERO Encoder | WebView optimized candidate | 120.5 | 8.7 ms / 16.7 ms | 0.00% | 120.5 | 8.7 ms / 16.5 ms | 0.00% |
+| KERO Encoder | WebView 1.2.7 | 120.5 | 8.6 ms / 8.7 ms | 0.00% | 120.5 | 8.6 ms / 8.8 ms | 0.00% |
+| KERO Encoder | KiCanvas | 120.5 | 8.6 ms / 8.7 ms | 0.00% | 120.5 | 8.7 ms / 8.8 ms | 0.00% |
+| KERO Encoder | Huaqiu ECAD Viewer SDK | 120.5 | 8.6 ms / 8.8 ms | 0.00% | 120.5 | 8.6 ms / 8.7 ms | 0.00% |
 | KERO Encoder | KiCad Prism browser engine | 120.5 | 8.6 ms / 8.7 ms | 0.00% | 120.5 | 8.6 ms / 8.7 ms | 0.00% |
 | OLIMEX ESP32-P4-DevKit Rev D1 | WebView optimized candidate | 120.5 | 8.6 ms / 8.7 ms | 0.00% | 120.5 | 8.6 ms / 8.7 ms | 0.00% |
-| OLIMEX ESP32-P4-DevKit Rev D1 | KiCanvas | 120.5 | 8.6 ms / 8.7 ms | 0.00% | 120.5 | 8.7 ms / 8.7 ms | 0.00% |
-| OLIMEX ESP32-P4-DevKit Rev D1 | Huaqiu ECAD Viewer SDK | 120.5 | 8.6 ms / 8.7 ms | 0.00% | 120.5 | 8.6 ms / 8.7 ms | 0.00% |
+| OLIMEX ESP32-P4-DevKit Rev D1 | WebView 1.2.7 | 120.5 | 8.6 ms / 8.7 ms | 0.00% | 120.5 | 8.6 ms / 8.7 ms | 0.00% |
+| OLIMEX ESP32-P4-DevKit Rev D1 | KiCanvas | 120.5 | 8.6 ms / 8.7 ms | 0.00% | 120.5 | 8.6 ms / 8.7 ms | 0.00% |
+| OLIMEX ESP32-P4-DevKit Rev D1 | Huaqiu ECAD Viewer SDK | 120.5 | 8.6 ms / 8.7 ms | 0.00% | 120.5 | 8.7 ms / 8.7 ms | 0.00% |
 | OLIMEX ESP32-P4-DevKit Rev D1 | KiCad Prism browser engine | 120.5 | 8.6 ms / 8.7 ms | 0.00% | 120.5 | 8.6 ms / 8.7 ms | 0.00% |
-| Berkeley Lab Marble | WebView optimized candidate | 120.5 | 8.7 ms / 16.7 ms | 0.00% | 120.5 | 9.2 ms / 16.7 ms | 0.00% |
-| Berkeley Lab Marble | WebView 1.2.7 | 120.5 | 8.7 ms / 16.6 ms | 0.00% | 120.5 | 8.7 ms / 16.7 ms | 0.00% |
-| Berkeley Lab Marble | KiCanvas | 120.5 | 16.3 ms / 16.7 ms | 0.00% | 120.5 | 8.7 ms / 16.7 ms | 0.00% |
-| Berkeley Lab Marble | Huaqiu ECAD Viewer SDK | 119.0 | 16.4 ms / 16.7 ms | 0.00% | 120.5 | 16.2 ms / 16.7 ms | 0.00% |
-| Berkeley Lab Marble | KiCad Prism browser engine | 120.5 | 8.8 ms / 16.7 ms | 0.00% | 120.5 | 9.1 ms / 16.6 ms | 0.00% |
+| Berkeley Lab Marble | WebView optimized candidate | 120.5 | 8.7 ms / 8.7 ms | 0.00% | 120.5 | 8.6 ms / 8.7 ms | 0.00% |
+| Berkeley Lab Marble | WebView 1.2.7 | 120.5 | 8.6 ms / 8.7 ms | 0.00% | 120.5 | 8.6 ms / 8.7 ms | 0.00% |
+| Berkeley Lab Marble | KiCanvas | 120.5 | 8.7 ms / 8.7 ms | 0.00% | 120.5 | 8.6 ms / 8.7 ms | 0.00% |
+| Berkeley Lab Marble | Huaqiu ECAD Viewer SDK | 120.5 | 8.6 ms / 8.7 ms | 0.00% | 120.5 | 8.6 ms / 8.7 ms | 0.00% |
+| Berkeley Lab Marble | KiCad Prism browser engine | 120.5 | 8.6 ms / 8.8 ms | 0.00% | 120.5 | 8.6 ms / 8.7 ms | 0.00% |
 
 ### GPU draw time
 
 | Board | Viewer | Wheel GPU p95 | Pan GPU p95 | Final GPU draw |
 | --- | --- | ---: | ---: | ---: |
-| KERO Encoder | WebView optimized candidate | 0.50 ms | 0.61 ms | 0.35 ms |
-| KERO Encoder | KiCanvas | 0.44 ms | 0.43 ms | 0.27 ms |
-| KERO Encoder | Huaqiu ECAD Viewer SDK | 0.91 ms | 0.87 ms | 0.77 ms |
-| KERO Encoder | KiCad Prism browser engine | 1.78 ms | 0.98 ms | 1.01 ms |
-| OLIMEX ESP32-P4-DevKit Rev D1 | WebView optimized candidate | 0.25 ms | 3.32 ms | 4.04 ms |
-| OLIMEX ESP32-P4-DevKit Rev D1 | KiCanvas | 2.48 ms | 2.01 ms | 1.88 ms |
-| OLIMEX ESP32-P4-DevKit Rev D1 | Huaqiu ECAD Viewer SDK | 2.51 ms | 2.87 ms | 1.67 ms |
-| OLIMEX ESP32-P4-DevKit Rev D1 | KiCad Prism browser engine | 2.98 ms | 2.46 ms | 1.52 ms |
-| Berkeley Lab Marble | WebView optimized candidate | 0.70 ms | 7.34 ms | 13.88 ms |
-| Berkeley Lab Marble | WebView 1.2.7 | 0.66 ms | 12.71 ms | 9.64 ms |
-| Berkeley Lab Marble | KiCanvas | 13.40 ms | 11.66 ms | 10.83 ms |
-| Berkeley Lab Marble | Huaqiu ECAD Viewer SDK | 18.73 ms | 20.00 ms | 15.77 ms |
-| Berkeley Lab Marble | KiCad Prism browser engine | 23.40 ms | 15.77 ms | 11.38 ms |
+| KERO Encoder | WebView optimized candidate | 0.53 ms | 0.35 ms | 2.86 ms |
+| KERO Encoder | WebView 1.2.7 | 0.74 ms | 0.68 ms | 0.71 ms |
+| KERO Encoder | KiCanvas | 0.44 ms | 0.42 ms | 0.39 ms |
+| KERO Encoder | Huaqiu ECAD Viewer SDK | 0.93 ms | 0.87 ms | 0.83 ms |
+| KERO Encoder | KiCad Prism browser engine | 1.05 ms | 1.02 ms | 0.91 ms |
+| OLIMEX ESP32-P4-DevKit Rev D1 | WebView optimized candidate | 0.93 ms | 4.19 ms | 3.83 ms |
+| OLIMEX ESP32-P4-DevKit Rev D1 | WebView 1.2.7 | 0.28 ms | 3.59 ms | 2.41 ms |
+| OLIMEX ESP32-P4-DevKit Rev D1 | KiCanvas | 3.51 ms | 3.53 ms | 3.42 ms |
+| OLIMEX ESP32-P4-DevKit Rev D1 | Huaqiu ECAD Viewer SDK | 2.91 ms | 2.77 ms | 2.00 ms |
+| OLIMEX ESP32-P4-DevKit Rev D1 | KiCad Prism browser engine | 3.45 ms | 2.58 ms | 2.80 ms |
+| Berkeley Lab Marble | WebView optimized candidate | 0.38 ms | 9.07 ms | 11.47 ms |
+| Berkeley Lab Marble | WebView 1.2.7 | 0.25 ms | 7.27 ms | 12.59 ms |
+| Berkeley Lab Marble | KiCanvas | 16.38 ms | 15.98 ms | 13.96 ms |
+| Berkeley Lab Marble | Huaqiu ECAD Viewer SDK | 20.47 ms | 21.71 ms | 17.05 ms |
+| Berkeley Lab Marble | KiCad Prism browser engine | 34.26 ms | 20.95 ms | 20.91 ms |
 
 <!-- benchmark tables:end -->
 
+**KERO.** Huaqiu opened fastest at 170 ms. KiCanvas retained the least JavaScript heap at 5.0 MiB, and Prism reached the final post-zoom draw in 10 ms. The WebView candidate opened in 207 ms versus 191 ms for 1.2.7, while its final draw improved from 143 ms to 107 ms.
+
+**OLIMEX.** The WebView candidate opened fastest at 356 ms. Its sampled peak RAM was 954.4 MiB versus 917.0 MiB for 1.2.7. KiCanvas retained the least JavaScript heap at 10.4 MiB, and Prism reached the final draw in 9 ms.
+
+**Marble.** WebView 1.2.7 opened fastest at 2.06 s versus 2.38 s for the candidate. The candidate reduced the final draw delay from 294 ms to 107 ms and retained heap from 256.6 MiB to 204.2 MiB. Huaqiu had the lowest retained JavaScript heap at 94.5 MiB, and KiCanvas reached the final draw in 12 ms.
+
 **Ready** covers viewer initialization, local PCB loading, and the first draw plus two animation frames. **Wheel response** is input-to-next-frame latency. **Final draw** is elapsed time from the last wheel input to the last observed drawing call. Frame gaps use browser animation-frame timestamps. FPS is derived from the median frame gap. Heap is read after navigation and input settle, followed by garbage collection. **¹ Peak RAM** is the sampled sum of the Chrome process working sets across load and both gestures. Shared pages can appear in multiple working sets. The browser is reused with back/forward caching disabled. Part selection measures the synchronous WebView footprint UUID API call, excluding paint. Dashes indicate unmeasured values.
 
-The benchmark used three rotated trials on each board and viewer, with identical local files and each viewer’s default layers and fit. Browser frame timing includes scheduling overhead. GPU times use asynchronous WebGL elapsed queries around draw commands. Compositing and physical phone performance were outside this run. [Detailed method and raw trials](docs/RENDERER-COMPARISON.md#marble-memory-and-zoom-follow-up) · [Shorter comparison and separate 3D tests](https://wayri.github.io/kicad-webview/docs/performance/) · [Archived 1.2.4 charts](https://wayri.github.io/kicad-webview/#benchmarks-124)
+The benchmark used three rotated trials on each board and viewer, with identical local files and each viewer’s default layers and fit. Browser frame timing includes scheduling overhead. GPU times use asynchronous WebGL elapsed queries around draw commands. Compositing and physical phone performance were outside this run. [Detailed method and raw trials](docs/RENDERER-COMPARISON.md#complete-layout-matrix) · [Shorter comparison and separate 3D tests](https://wayri.github.io/kicad-webview/docs/performance/) · [Archived 1.2.4 charts](https://wayri.github.io/kicad-webview/#benchmarks-124)
 
 ## Feature Comparison
 

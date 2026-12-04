@@ -3,9 +3,10 @@ import assert from 'node:assert/strict';
 import {readFileSync, writeFileSync} from 'node:fs';
 
 const file = path => new URL(path, import.meta.url);
-const dataset = JSON.parse(readFileSync(file('../docs/benchmarks/webview-marble-render-benchmark.json'), 'utf8'));
+const dataset = JSON.parse(readFileSync(file('../docs/benchmarks/webview-layout-matrix.json'), 'utf8'));
 const readme = file('../README.md');
-const chart = file('../docs/images/benchmark-marble-render-comparison.svg');
+const report = file('../docs/benchmarks/webview-layout-trials.md');
+const chart = file('../docs/images/benchmark-layout-matrix.svg');
 const start = '<!-- benchmark tables:start -->';
 const end = '<!-- benchmark tables:end -->';
 const dash = '\u2014';
@@ -21,7 +22,7 @@ function middle(runs, key) {
   const values = runs.map(run => key.split('.').reduce((object, property) => object[property], run));
   if (values.every(value => value == null)) return null;
   assert.ok(values.every(Number.isFinite), key);
-  return values.sort((a, b) => a - b)[1];
+  return values.sort((a, b) => a - b)[Math.floor(values.length / 2)];
 }
 
 const column = (name, key, format) => [name, runs => {
@@ -59,11 +60,10 @@ const sections = [
 ];
 const boards = Object.entries(dataset.fixtures).map(([boardId, board]) => ({
   name: board.name,
-  rows: Object.entries(dataset.engines).flatMap(([engineId, engine]) => {
+  rows: Object.entries(dataset.engines).map(([engineId, engine]) => {
     const runs = dataset.trials.filter(trial => trial.fixture === boardId && trial.name === engineId);
-    if (!runs.length) return [];
     assert.deepEqual(runs.map(run => run.trial).sort(), [0, 1, 2], `${boardId}/${engineId}`);
-    return [{engine: engineId, label: engine.name, runs}];
+    return {label: engine.name, runs};
   }),
 }));
 assert.equal(boards.flatMap(board => board.rows).length * 3, dataset.trials.length);
@@ -72,9 +72,7 @@ const tables = sections.map(([title, fields]) => ({
   headings: ['Board', 'Viewer', ...fields.map(([name]) => name)],
   groups: boards.map(board => ({
     name: board.name,
-    rows: board.rows.map(({engine, label, runs}) => ({
-      engine, cells: [board.name, label, ...fields.map(([, get]) => get(runs))],
-    })),
+    rows: board.rows.map(({label, runs}) => [board.name, label, ...fields.map(([, get]) => get(runs))]),
   })),
 }));
 
@@ -82,7 +80,7 @@ const markdownRow = cells => `| ${cells.join(' | ')} |`;
 const markdown = tables.map(({title, headings, groups}) => [
   `### ${title}`, '', markdownRow(headings),
   markdownRow(['---', '---', ...headings.slice(2).map(() => '---:')]),
-  ...groups.flatMap(group => group.rows.map(row => markdownRow(row.cells))),
+  ...groups.flatMap(group => group.rows.map(markdownRow)),
 ].join('\n')).join('\n\n');
 
 function renderChart() {
@@ -101,8 +99,8 @@ function renderChart() {
       const columnLabels = [headings[1], ...headings.slice(2)];
       const positions = [34, ...locations];
       lines.push(...columnLabels.map((label, index) => `  <text class="header" x="${positions[index]}" y="${y + 46}" text-anchor="${index ? 'middle' : 'start'}">${escape(label)}</text>`));
-      group.rows.forEach(({engine, cells}, rowIndex) => {
-        lines.push(`  <g class="${engine === 'candidate' ? 'candidate' : 'viewer'}">`);
+      group.rows.forEach((cells, rowIndex) => {
+        lines.push('  <g>');
         lines.push(...cells.slice(1).map((cell, index) => `    <text x="${positions[index]}" y="${y + 68 + rowIndex * 26}" text-anchor="${index ? 'middle' : 'start'}">${escape(cell)}</text>`));
         lines.push('  </g>');
       });
@@ -120,7 +118,6 @@ function renderChart() {
     .section { font-size: 18px; font-weight: 700; }
     .board { font-size: 15px; font-weight: 650; }
     .header, .caption { font-size: 13px; fill: #bacdd7; }
-    .candidate text { fill: #83e2c6; font-weight: 600; }
     .card { fill: #1d262e; stroke: #44535e; }
   </style>
   <rect width="100%" height="100%" rx="12" fill="#13191e"/>
@@ -129,6 +126,28 @@ function renderChart() {
 ${lines.join('\n')}
 </svg>
 `;
+}
+
+function renderTrialReport() {
+  const intro = [
+    '# PCB Layout benchmark trials', '',
+    'Every trial in the complete matrix is listed in execution order. Each board ran three rounds with the five builds in rotated order. Round numbers start at 1.', '',
+    'Selection timings use the WebView footprint API and are available for both WebView builds. A dash indicates an unmeasured case. Peak RAM is the sampled sum of Chrome process working sets, which can count shared pages more than once.', '',
+    '[README medians](../../README.md#performance-benchmarks) | [Method](../RENDERER-COMPARISON.md#complete-layout-matrix) | [Raw GPU samples, timing data and hashes](webview-layout-matrix.json)', '',
+  ];
+  for (const [boardId, board] of Object.entries(dataset.fixtures)) {
+    const trials = dataset.trials.filter(trial => trial.fixture === boardId);
+    intro.push(`## ${board.name}`, '');
+    for (const [title, fields] of sections) {
+      intro.push(`### ${title}`, '', markdownRow(['Round', 'Viewer', ...fields.map(([name]) => name)]),
+        markdownRow(['---:', '---', ...fields.map(() => '---:')]));
+      for (const trial of trials) {
+        intro.push(markdownRow([trial.trial + 1, dataset.engines[trial.name].name, ...fields.map(([, get]) => get([trial]))]));
+      }
+      intro.push('');
+    }
+  }
+  return intro.join('\n');
 }
 
 const source = readFileSync(readme, 'utf8');
@@ -142,7 +161,9 @@ const rendered = normalized.replace(
 if (process.argv.includes('--check')) {
   assert.equal(normalized, rendered, 'README benchmark tables differ from the trial data');
   assert.equal(readFileSync(chart, 'utf8').replaceAll('\r\n', '\n'), renderChart(), 'Benchmark SVG differs from the trial data');
+  assert.equal(readFileSync(report, 'utf8').replaceAll('\r\n', '\n'), renderTrialReport(), 'Trial report differs from the data');
 } else {
   writeFileSync(readme, rendered.replaceAll('\n', newline), 'utf8');
   writeFileSync(chart, renderChart(), 'utf8');
+  writeFileSync(report, renderTrialReport(), 'utf8');
 }
