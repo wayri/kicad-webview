@@ -3,11 +3,11 @@
   <desc id="desc">Four viewers compared by time to first drawing, wheel and pan frame pacing, post-GC JavaScript heap, and saved-part selection. Equivalent values and methodology appear in the README tables.</desc>
   <rect width="1060" height="683" rx="12" fill="#13191e"/>
   <g font-family="system-ui, sans-serif" fill="#f1f6fa">
-    <text x="20" y="33" font-size="24" font-weight="700">KiCad PCB viewer benchmark Â· WebView 1.2.7</text>
-    <text x="20" y="57" font-size="14" fill="#becfd9">Chrome 158 Â· Intel Arc 140T Â· identical local PCB inputs Â· three trials per viewer and board</text>
+    <text x="20" y="33" font-size="24" font-weight="700">KiCad PCB viewer benchmark &#183; WebView 1.2.7</text>
+    <text x="20" y="57" font-size="14" fill="#becfd9">Chrome 158 &#183; Intel Arc 140T &#183; identical local PCB inputs &#183; three trials per viewer and board</text>
     <g transform="translate(20 75)">
       <rect width="1020" height="177" rx="9" fill="#1d262e" stroke="#44535e" />
-      <text x="14" y="25" font-size="17" font-weight="700">KERO Encoder Â· 0.69 MiB</text>
+      <text x="14" y="25" font-size="17" font-weight="700">KERO Encoder &#183; 0.69 MiB</text>
       <text x="14" y="52" font-size="13" fill="#bfced7" text-anchor="start">Viewer</text>
       <text x="225" y="52" font-size="13" fill="#bfced7" text-anchor="start">Ready</text>
       <text x="470" y="52" font-size="13" fill="#bfced7" text-anchor="end">Wheel p95 / p99</text>
@@ -30,7 +30,7 @@
       <text x="635" y="102" font-size="13" fill="#d4e2eb" text-anchor="end">33.6 / 34.6 ms</text>
       <text x="768" y="102" font-size="13" fill="#d4e2eb" text-anchor="end">93.71%</text>
       <text x="887" y="102" font-size="13" fill="#d4e2eb" text-anchor="end">4.8 MiB</text>
-      <text x="1005" y="102" font-size="13" fill="#d4e2eb" text-anchor="end">â€”</text>
+      <text x="1005" y="102" font-size="13" fill="#d4e2eb" text-anchor="end">&#8212;</text>
       <text x="14" y="128" font-size="14" fill="#d4e2eb">Huaqiu ECAD Viewer</text>
       <rect x="152" y="118" width="43.37" height="10" rx="2" fill="#879eaf" />
       <text x="225" y="128" font-size="13" fill="#d4e2eb" text-anchor="start">503 ms</text>
@@ -38,7 +38,7 @@
       <text x="635" y="128" font-size="13" fill="#d4e2eb" text-anchor="end">33.6 / 33.9 ms</text>
       <text x="768" y="128" font-size="13" fill="#d4e2eb" text-anchor="end">92.36%</text>
       <text x="887" y="128" font-size="13" fill="#d4e2eb" text-anchor="end">7.0 MiB</text>
-      <text x="1005" y="128" font-size="13" fill="#d4e2eb" text-anchor="end">â€”</text>
+      <text x="1005" y="128" font-size="13" fill="#d4e2eb" text-anchor="end">&#8212;</text>
       <text x="14" y="154" font-size="14" fill="#d4e2eb">KiCad Prism</text>
       <rect x="152" y="144" width="67.0" height="10" rx="2" fill="#879eaf" />
       <text x="225" y="154" font-size="13" fill="#d4e2eb" text-anchor="start">777 ms</text>
@@ -46,11 +46,11 @@
       <text x="635" y="154" font-size="13" fill="#d4e2eb" text-anchor="end">33.7 / 33.8 ms</text>
       <text x="768" y="154" font-size="13" fill="#d4e2eb" text-anchor="end">94.41%</text>
       <text x="887" y="154" font-size="13" fill="#d4e2eb" text-anchor="end">9.0 MiB</text>
-      <text x="1005" y="154" font-size="13" fill="#d4e2eb" text-anchor="end">â€”</text>
+      <text x="1005" y="154" font-size="13" fill="#d4e2eb" text-anchor="end">&#8212;</text>
     </g>
     <g transform="translate(20 265)">
       <rect width="1020" height="177" rx="9" fill="#1d262e" stroke="#44535e" />
-      <text x="14" y="25" font-size="17" font-weight="700">OLIMEX ESP32-P4-DevKit Rev D1 Â· 3.02 MiB</text>
+      <text x="14" y="25" font-size="17" font-weight="700">OLIMEX ESP32-P4-DevKit Rev D1 &#183; 3.02 MiB</text>
       <text x="14" y="52" font-size="13" fill="#bfced7" text-anchor="start">Viewer</text>
       <text x="225" y="52" font-size="13" fill="#bfced7" text-anchor="start">Ready</text>
       <text x="470" y="52" font-size="13" fill="#bfced7" text-anchor="end">Wheel p95 / p99</text>
@@ -73,7 +73,7 @@
       <text x="635" y="102" font-size="13" fill="#d4e2eb" text-anchor="end">33.7 / 33.7 ms</text>
       <text x="768" y="102" font-size="13" fill="#d4e2eb" text-anchor="end">96.48%</text>
       <text x="887" y="102" font-size="13" fill="#d4e2eb" text-anchor="end">10.2 MiB</text>
-      <text x="1005" y="102" font-size="13" fill="#d4e2eb" text-anchor="end">â€”</text>
+      <text x="1005" y="102" font-size="13" fill="#d4e2eb" text-anchor="end">&#8212;</text>
       <text x="14" y="128" font-size="14" fill="#d4e2eb">Huaqiu ECAD Viewer</text>
       <rect x="152" y="118" width="58.68" height="10" rx="2" fill="#879eaf" />
       <text x="225" y="128" font-size="13" fill="#d4e2eb" text-anchor="start">846 ms</text>
@@ -81,7 +81,7 @@
       <text x="635" y="128" font-size="13" fill="#d4e2eb" text-anchor="end">33.7 / 33.7 ms</text>
       <text x="768" y="128" font-size="13" fill="#d4e2eb" text-anchor="end">94.44%</text>
       <text x="887" y="128" font-size="13" fill="#d4e2eb" text-anchor="end">11.4 MiB</text>
-      <text x="1005" y="128" font-size="13" fill="#d4e2eb" text-anchor="end">â€”</text>
+      <text x="1005" y="128" font-size="13" fill="#d4e2eb" text-anchor="end">&#8212;</text>
       <text x="14" y="154" font-size="14" fill="#d4e2eb">KiCad Prism</text>
       <rect x="152" y="144" width="63.05" height="10" rx="2" fill="#879eaf" />
       <text x="225" y="154" font-size="13" fill="#d4e2eb" text-anchor="start">909 ms</text>
@@ -89,11 +89,11 @@
       <text x="635" y="154" font-size="13" fill="#d4e2eb" text-anchor="end">33.6 / 33.7 ms</text>
       <text x="768" y="154" font-size="13" fill="#d4e2eb" text-anchor="end">91.43%</text>
       <text x="887" y="154" font-size="13" fill="#d4e2eb" text-anchor="end">20.6 MiB</text>
-      <text x="1005" y="154" font-size="13" fill="#d4e2eb" text-anchor="end">â€”</text>
+      <text x="1005" y="154" font-size="13" fill="#d4e2eb" text-anchor="end">&#8212;</text>
     </g>
     <g transform="translate(20 455)">
       <rect width="1020" height="177" rx="9" fill="#1d262e" stroke="#44535e" />
-      <text x="14" y="25" font-size="17" font-weight="700">Berkeley Lab Marble Â· 42.02 MiB</text>
+      <text x="14" y="25" font-size="17" font-weight="700">Berkeley Lab Marble &#183; 42.02 MiB</text>
       <text x="14" y="52" font-size="13" fill="#bfced7" text-anchor="start">Viewer</text>
       <text x="225" y="52" font-size="13" fill="#bfced7" text-anchor="start">Ready</text>
       <text x="470" y="52" font-size="13" fill="#bfced7" text-anchor="end">Wheel p95 / p99</text>
@@ -116,7 +116,7 @@
       <text x="635" y="102" font-size="13" fill="#d4e2eb" text-anchor="end">33.6 / 33.7 ms</text>
       <text x="768" y="102" font-size="13" fill="#d4e2eb" text-anchor="end">93.75%</text>
       <text x="887" y="102" font-size="13" fill="#d4e2eb" text-anchor="end">97.3 MiB</text>
-      <text x="1005" y="102" font-size="13" fill="#d4e2eb" text-anchor="end">â€”</text>
+      <text x="1005" y="102" font-size="13" fill="#d4e2eb" text-anchor="end">&#8212;</text>
       <text x="14" y="128" font-size="14" fill="#d4e2eb">Huaqiu ECAD Viewer</text>
       <rect x="152" y="118" width="66.51" height="10" rx="2" fill="#879eaf" />
       <text x="225" y="128" font-size="13" fill="#d4e2eb" text-anchor="start">19.74 s</text>
@@ -124,7 +124,7 @@
       <text x="635" y="128" font-size="13" fill="#d4e2eb" text-anchor="end">33.6 / 33.9 ms</text>
       <text x="768" y="128" font-size="13" fill="#d4e2eb" text-anchor="end">93.43%</text>
       <text x="887" y="128" font-size="13" fill="#d4e2eb" text-anchor="end">94.4 MiB</text>
-      <text x="1005" y="128" font-size="13" fill="#d4e2eb" text-anchor="end">â€”</text>
+      <text x="1005" y="128" font-size="13" fill="#d4e2eb" text-anchor="end">&#8212;</text>
       <text x="14" y="154" font-size="14" fill="#d4e2eb">KiCad Prism</text>
       <rect x="152" y="144" width="25.13" height="10" rx="2" fill="#879eaf" />
       <text x="225" y="154" font-size="13" fill="#d4e2eb" text-anchor="start">7.46 s</text>
@@ -132,8 +132,8 @@
       <text x="635" y="154" font-size="13" fill="#d4e2eb" text-anchor="end">33.6 / 33.8 ms</text>
       <text x="768" y="154" font-size="13" fill="#d4e2eb" text-anchor="end">91.43%</text>
       <text x="887" y="154" font-size="13" fill="#d4e2eb" text-anchor="end">100.2 MiB</text>
-      <text x="1005" y="154" font-size="13" fill="#d4e2eb" text-anchor="end">â€”</text>
+      <text x="1005" y="154" font-size="13" fill="#d4e2eb" text-anchor="end">&#8212;</text>
     </g>
-    <text x="20" y="666" font-size="13" fill="#becfd9">Browser frame gaps Â· post-GC JavaScript heap Â· synchronous WebView part selection Â· December 2026</text>
+    <text x="20" y="666" font-size="13" fill="#becfd9">Browser frame gaps &#183; post-GC JavaScript heap &#183; synchronous WebView part selection &#183; December 2026</text>
   </g>
 </svg>
