@@ -1,6 +1,6 @@
 {
   "name": "@wayrisignals/kicad-webview",
-  "version": "1.2.5",
+  "version": "1.2.6",
   "description": "Interactive KiCad schematic, PCB and 3D viewer for the web, with Gerber, Excellon, linked views and offline HTML exports",
   "type": "module",
   "license": "MPL-2.0",
@@ -117,6 +117,7 @@
     "docs/RELEASE-1.2.1.md",
     "docs/RELEASE-1.2.4.md",
     "docs/RELEASE-1.2.5.md",
+    "docs/RELEASE-1.2.6.md",
     "docs/QA-1.1.0.md",
     "docs/QA-1.0.0.md",
     "docs/STABILITY-NEXT.md",

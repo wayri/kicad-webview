@@ -1,7 +1,7 @@
 /* Copyright (c) 2026 wayri. SPDX-License-Identifier: MPL-2.0 */
 import { KiCadViewer } from './kicad-viewer.mjs';
 import { viewerOwners } from './viewer-host.mjs';
-import {linkedPart,linkSelection} from './linked-viewers.mjs';
+import {linkedPart,linkSelection,selectedPart} from './linked-viewers.mjs';
 import {captureViewState,restoreViewState as restoreViews,createViewLink,validateViewState} from './view-state.mjs';
 export {linkedPart} from './linked-viewers.mjs';
 import {ProjectSheetBrowser,isSheetBrowserCommand} from './project-sheet-browser.mjs';
@@ -45,7 +45,7 @@ export class AdvancedKiCadViewer extends EventTarget {
     for (let i=0;i<2;i++) { const option=make('option','','Pane '+(i+1));option.value=String(i);this.paneSelect.append(option); }
     this.paneSelect.onchange = () => this.setActivePane(Number(this.paneSelect.value));
     this.layoutButton = this.button('Use single pane', () => this.setLayout(this.layout === 'split' ? 'single' : 'split'));
-    const linked = make('label'); this.linkToggle = make('input'); this.linkToggle.type='checkbox';this.linkToggle.checked=this.linkedSelection;this.linkToggle.setAttribute('aria-label','Link saved selection');this.linkToggle.onchange=()=>{this.linkedSelection=this.linkToggle.checked;};linked.append(this.linkToggle,make('span','','Link selection'));
+    const linked = make('label'); this.linkToggle = make('input'); this.linkToggle.type='checkbox';this.linkToggle.checked=this.linkedSelection;this.linkToggle.setAttribute('aria-label','Link saved selection');this.linkToggle.onchange=()=>{this.linkedSelection=this.linkToggle.checked;if(!this.linkedSelection)this.crossProbePending?.abort();};linked.append(this.linkToggle,make('span','','Link selection'));
     this.themeButton = this.button('Switch project theme', () => this.setTheme(this.theme === 'dark' ? 'light' : 'dark'));
     this.shareButton=this.button('Create view link',async()=>{const url=await this.createViewLink(this.doc.baseURI);if(this.disposed)return;this.viewLinkInput.value=url;this.viewLinkInput.hidden=false;this.viewLinkInput.focus?.();this.viewLinkInput.select?.();this.setStatus('View link ready · copy the selected URL. It restores the same saved project revision.');});
     this.viewLinkInput=make('input');this.viewLinkInput.type='url';this.viewLinkInput.readOnly=true;this.viewLinkInput.hidden=true;this.viewLinkInput.setAttribute('aria-label','Shareable project view link');this.viewLinkInput.style.cssText='flex:1 1 100%;min-width:0;max-width:100%;padding:7px;border:1px solid var(--project-line);border-radius:6px;background:var(--project-bg)';
@@ -172,7 +172,7 @@ export class AdvancedKiCadViewer extends EventTarget {
   async loadFiles(input,options={}){return this.loadWith('loadFiles',input,options);}
   async loadArchive(input,options={}){return this.loadWith('loadArchive',input,options);}
   async loadWith(method,input,options){
-    this.assertActive();this.restorePending?.abort();++this.restoreTicket;this.restoring=false;this.restorePending=null;const ticket=++this.ticket;this.loading=true;this.projectReady=false;this.sheetBrowser?.reset();this.pending?.abort();this.panePending?.forEach(c=>c?.abort());this.pending=new AbortController();const controller=this.pending;
+    this.assertActive();this.crossProbePending?.abort();this.restorePending?.abort();++this.restoreTicket;this.restoring=false;this.restorePending=null;const ticket=++this.ticket;this.loading=true;this.projectReady=false;this.sheetBrowser?.reset();this.pending?.abort();this.panePending?.forEach(c=>c?.abort());this.pending=new AbortController();const controller=this.pending;
     const abort=()=>controller.abort();options.signal?.addEventListener('abort',abort,{once:true});if(options.signal?.aborted)abort();this.setStatus('Loading saved project…');
     try{
       const ok=await this.viewers[0][method](input,{...options,signal:controller.signal});if(!ok||this.disposed||ticket!==this.ticket)return false;
@@ -195,12 +195,14 @@ export class AdvancedKiCadViewer extends EventTarget {
   }
   async openFile(path,{pane=this.activePane,signal,instancePath}={}){
     this.assertActive();if(instancePath!==undefined&&(typeof instancePath!=="string"||instancePath.length>8192||!/^\/[^\x00-\x1f\x7f]+$/.test(instancePath)))throw new TypeError("Choose a bounded saved sheet instance path.");this.restorePending?.abort();++this.restoreTicket;this.restoring=false;this.restorePending=null;if(!Number.isInteger(pane)||pane<0||pane>1)throw new TypeError('Choose pane 0 or 1.');if(!this.files.some(file=>file.path===path)||!isDrawingPath(path)||/\.zip$/i.test(path))throw new Error('Choose a drawing from the loaded project.');
+    this.crossProbePending?.abort();
     const ticket=this.ticket;this.panePending||=[];this.panePending[pane]?.abort();const controller=new AbortController();this.panePending[pane]=controller;const abort=()=>controller.abort();signal?.addEventListener('abort',abort,{once:true});if(signal?.aborted)abort();
-    try{const ok=await this.loadPaneFromProject(pane,path,{signal:controller.signal,instancePath});if(!ok||this.disposed||ticket!==this.ticket||this.panePending[pane]!==controller)return false;this.setActivePane(pane);this.refresh();this.setStatus('Opened '+path+' in pane '+(pane+1)+'.');return true;}finally{signal?.removeEventListener('abort',abort);}
+    try{const ok=await this.loadPaneFromProject(pane,path,{signal:controller.signal,instancePath});if(!ok||this.disposed||ticket!==this.ticket||this.panePending[pane]!==controller)return false;this.setActivePane(pane);this.refresh();this.setStatus('Opened '+path+' in pane '+(pane+1)+'.');return true;}finally{signal?.removeEventListener('abort',abort);if(this.panePending[pane]===controller)this.panePending[pane]=null;}
   }
   getFiles(){this.assertActive();return this.files.map(({path,url})=>({path,...(url?{url}:{})}));}
   crossProbe(index,item){
     if(this.disposed||this.loading||this.restoring||!this.projectReady||this.linkGuard||!this.linkedSelection)return;
+    this.crossProbePending?.abort();
     const source=this.viewers[index],target=this.viewers[1-index];if(!source.source||!target.source)return;
     const sel=item===null?null:source.getSelection?.()||item;
     this.linkGuard=true;
@@ -208,28 +210,30 @@ export class AdvancedKiCadViewer extends EventTarget {
       const kind=linkSelection(source,target,sel,{crossDomainNets:true});
       if(kind){this.setStatus('Linked saved '+kind+' selection in pane '+(2-index)+' · cameras stay independent.');return;}
     }finally{this.linkGuard=false;}
-    // If selecting a subsheet component on PCB whose schematic sheet is not yet open in the schematic pane, switch automatically
-    if(sel&&source.kind==='pcb'&&target.kind==='schematic'&&this.source?.memory){
-      const ids=[sel.ownerUuid,sel.uuid,sel.id].filter(Boolean);
-      const pcbPart=(source.getParts?.()||[]).find(p=>ids.includes(p.uuid)&&p.schematicUuid);
-      if(pcbPart){
-        const sheetFile=(this.source.files||[]).find(f=>f.path!==target.path&&/\.kicad_sch$/i.test(f.path)&&typeof f.source==='string'&&f.source.includes('"'+pcbPart.schematicUuid+'"'));
-        if(sheetFile){
-          const instParts=pcbPart.schematicPath?pcbPart.schematicPath.split('/').filter(Boolean).slice(0,-1):[];
-          const instancePath=instParts.length?'/'+instParts.join('/'):undefined;
-          const prevActive=this.activePane;
-          this.loadPaneFromProject(1-index,sheetFile.path,{instancePath}).then(ok=>{
-            if(!ok||this.disposed)return;
-            if(this.activePane!==prevActive)this.setActivePane(prevActive);
-            this.linkGuard=true;
-            try{
-              const linked=linkSelection(source,target,sel,{crossDomainNets:true});
-              if(linked)this.setStatus('Opened '+sheetFile.path+' and linked '+linked+' selection in pane '+(2-index)+'.');
-            }finally{this.linkGuard=false;}
-          }).catch(()=>{});
-        }
-      }
-    }
+    if(this.panePending?.[1-index]||!sel||source.kind!=='pcb'||target.kind!=='schematic'||!this.source?.memory)return;
+    const pcbPart=selectedPart(source,sel);
+    if(!pcbPart?.schematicUuid)return;
+    const instancePath=pcbPart.schematicPath?.slice(0,-pcbPart.schematicUuid.length-1)||undefined;
+    const sameSheet=instancePath&&instancePath!==target.textInstancePath&&
+      target.getParts().some(part=>part.uuid===pcbPart.schematicUuid);
+    const candidateFiles=sameSheet?[{path:target.path}]:this.source.files.filter(file=>
+      file.path!==target.path&&/\.kicad_sch$/i.test(file.path)&&typeof file.source==='string'&&file.source.includes('"'+pcbPart.schematicUuid+'"'));
+    if(candidateFiles.length!==1)return;
+    const {path}=candidateFiles[0],controller=new AbortController();
+    this.crossProbePending=controller;
+    const ticket=this.ticket;
+    this.loadPaneFromProject(1-index,path,{instancePath,signal:controller.signal}).then(ok=>{
+      if(!ok||this.disposed||ticket!==this.ticket||controller.signal.aborted||!this.linkedSelection)return;
+      this.linkGuard=true;
+      try{
+        const linked=linkSelection(source,target,sel,{crossDomainNets:true});
+        if(linked)this.setStatus('Opened '+path+' and linked '+linked+' selection in pane '+(2-index)+'.');
+      }finally{this.linkGuard=false;}
+    }).catch(error=>{
+      if(!controller.signal.aborted&&!this.disposed&&ticket===this.ticket)this.setStatus(error.message,true);
+    }).finally(()=>{
+      if(this.crossProbePending===controller)this.crossProbePending=null;
+    });
   }
   getViewState(){this.assertActive();if(!this.projectReady)throw new Error('Load the project before creating a view link.');return captureViewState(this.viewers,{theme:this.theme,layout:this.layout,activePane:this.activePane,linkedSelection:this.linkedSelection});}
   async createViewLink(baseURL=this.doc.baseURI){const state=await this.getViewState();this.assertActive();return createViewLink(baseURL,state);}
@@ -237,7 +241,7 @@ export class AdvancedKiCadViewer extends EventTarget {
     this.assertActive();if(!this.projectReady)throw new Error('Load the project before restoring its view link.');
     const state=validateViewState(input);if(state.views.length!==2)throw new Error('A project view link needs two panes.');
     for(const view of state.views)if(!this.files.some(file=>file.path===view.path))throw new Error('View link refers to a drawing outside the loaded project.');
-    this.restorePending?.abort();const controller=new AbortController();this.restorePending=controller;const ticket=this.restoreTicket=(this.restoreTicket||0)+1,projectTicket=this.ticket;
+    this.crossProbePending?.abort();this.restorePending?.abort();const controller=new AbortController();this.restorePending=controller;const ticket=this.restoreTicket=(this.restoreTicket||0)+1,projectTicket=this.ticket;
     const abort=()=>controller.abort();signal?.addEventListener('abort',abort,{once:true});if(signal?.aborted)abort();
     const current=()=>!this.disposed&&ticket===this.restoreTicket&&projectTicket===this.ticket&&this.projectReady;
     this.restoring=true;
@@ -248,6 +252,6 @@ export class AdvancedKiCadViewer extends EventTarget {
     }catch(error){if(!current())return false;this.setStatus(error.message,true);throw error;}
     finally{signal?.removeEventListener('abort',abort);if(ticket===this.restoreTicket){this.restoring=false;this.restorePending=null;}}
   }
-  dispose(){if(this.disposed)return;this.clearLayerControls();this.disposed=true;++this.ticket;this.restorePending?.abort();this.pending?.abort();this.panePending?.forEach(c=>c?.abort());for(const stop of this.listeners)stop();this.listeners=[];this.sheetBrowser?.dispose();for(const viewer of this.viewers)viewer.dispose();this.search.oninput=this.paneSelect.onchange=this.linkToggle.onchange=null;this.root.remove();viewerOwners.delete(this.host);this.source=null;this.files=[];}
+  dispose(){if(this.disposed)return;this.clearLayerControls();this.disposed=true;++this.ticket;this.crossProbePending?.abort();this.restorePending?.abort();this.pending?.abort();this.panePending?.forEach(c=>c?.abort());for(const stop of this.listeners)stop();this.listeners=[];this.sheetBrowser?.dispose();for(const viewer of this.viewers)viewer.dispose();this.search.oninput=this.paneSelect.onchange=this.linkToggle.onchange=null;this.root.remove();viewerOwners.delete(this.host);this.source=null;this.files=[];}
 }
 export { AdvancedKiCadViewer as ProjectViewer };

@@ -42,6 +42,8 @@ export const BLOCK_DIAGRAM_STYLE = `
 .block-connector{width:2px;height:12px;background:var(--line);margin-left:20px}
 `;
 
+let nextMarkerScope = 0;
+
 const labelOf = node => String(node.name || node.file || node.path || 'Unnamed sheet').replace(/\s+/g, ' ').slice(0, 160);
 
 /** Group sibling occurrences that instantiate the same schematic file under the same parent. */
@@ -307,8 +309,9 @@ export function renderBlockDiagram(tree) {
     stage.append(rowEl);
   }
 
+  const markerScope = ++nextMarkerScope;
   const paintInterblockLinks = () => {
-    if (!stage.isConnected && typeof stage.offsetWidth !== 'number') return;
+    if (!stage.isConnected || !stage.offsetWidth) return;
     const defs = mkSvg('defs');
     const fragments = [defs];
     const dark = tree.theme !== 'light';
@@ -333,7 +336,7 @@ export function renderBlockDiagram(tree) {
         ? `M ${x1} ${y1} L ${x2} ${y2 - 2}`
         : `M ${x1} ${y1} L ${x1} ${midY - r} Q ${x1} ${midY} ${x1 + dir * r} ${midY} L ${x2 - dir * r} ${midY} Q ${x2} ${midY} ${x2} ${midY + r} L ${x2} ${y2 - 2}`;
       const color = branchColor(par.key, dark);
-      const markerId = `wvBlkArr${++idx}`;
+      const markerId = `wvBlkArr${markerScope}-${++idx}`;
       const marker = mkSvg('marker');
       for (const [k, v] of [['id', markerId], ['viewBox', '0 0 6 6'], ['refX', '5.5'], ['refY', '3'], ['markerWidth', '6.5'], ['markerHeight', '6.5'], ['markerUnits', 'userSpaceOnUse'], ['orient', 'auto']]) marker.setAttribute(k, v);
       const tip = mkSvg('path');

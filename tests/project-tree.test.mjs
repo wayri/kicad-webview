@@ -34,3 +34,28 @@ test('direct hierarchy schematics enforce the 256 MiB download budget',async()=>
 });
 
 test('remote hierarchy reads at most three listed files concurrently and preserves listing order',async()=>{const original=globalThis.fetch;let active=0,peak=0;globalThis.fetch=async()=>{active++;peak=Math.max(active,peak);await new Promise(r=>setTimeout(r,8));active--;return new Response(sch());};try{const files=Array.from({length:8},(_,i)=>({path:'sheet'+i+'.kicad_sch',url:'https://example.test/sheet'+i+'.kicad_sch'}));const model=await loadProjectHierarchy({files,entry:files[0].path});assert.equal(peak,3);assert.deepEqual(model.files.map(f=>f.path),files.map(f=>f.path));}finally{globalThis.fetch=original;}});
+
+test('search finds deeply nested collapsed sheets and preserves expansion and instance selection',()=>{
+ const {tree}=fixture();
+ const chain=Array.from({length:12},(_,i)=>({
+  path:'sheet-'+i+'.kicad_sch',
+  source:sch(i<11?'(sheet (uuid "child-'+i+'") (property "Sheetname" "Very long channel name '+(i+1)+'") (property "Sheetfile" "sheet-'+(i+1)+'.kicad_sch"))':'')
+ }));
+ tree.setFiles(chain,{root:'sheet-0.kicad_sch'});
+ const branch=[...tree.branches.values()][1];
+ assert.equal(branch.children.hidden,true);
+ const before=[...tree.expanded];
+ tree.findSheet.value='sheet-11.kicad_sch';
+ tree.findSheet.oninput();
+ assert.equal(tree.buttons.size,1);
+ const [id,button]=[...tree.buttons][0];
+ assert.match(button.title,/Very long channel name 11.*sheet-11.kicad_sch/);
+ button.onclick();
+ assert.equal(tree.selectedId,id);
+ assert.deepEqual([...tree.expanded],before);
+ tree.findSheet.value='';
+ tree.findSheet.oninput();
+ assert.equal(tree.buttons.get(id).getAttribute('aria-pressed'),'true');
+ assert.equal([...tree.branches.values()][1].children.hidden,true);
+ tree.dispose();
+});

@@ -5,47 +5,40 @@ const sameDrawing=(a,b)=>active(a)&&active(b)&&a.kind===b.kind&&a.path===b.path&
 const sameProject=(a,b)=>active(a)&&active(b)&&Boolean(a.project&&b.project&&(a.project===b.project||(a.project.files&&b.project.files&&a.project.files===b.project.files)));
 const leafNet=name=>{const raw=String(name||'').trim();if(!raw||/^Unnamed network\b/i.test(raw))return '';const s=raw.replace(/^\/+/,'');const i=s.lastIndexOf('/');return i>=0?s.slice(i+1):s;};
 
-/** An exact saved symbol UUID relationship, never a reference-only match. */
-export function linkedPart(source,target,selected){
+/** Find the saved board part named by a selection without copying the part list. */
+export function selectedPart(viewer,selected){
  if(!selected)return null;
  const ids=[selected.ownerUuid,selected.parent?.uuid,selected.uuid,selected.id].filter(value=>typeof value==='string'&&value);
- const sFast=!Object.hasOwn(source,'getParts')&&source.inspector?.fastLookup,tFast=!Object.hasOwn(target,'getParts')&&target.inspector?.fastLookup;
- if(sFast&&tFast){
-  const matches=sFast.partByIds(ids);
-  if(matches.length!==1)return null;
-  const part=matches[0];let related;
-  if(source.kind==='pcb'&&target.kind==='schematic'&&part.schematicUuid){
-   related=tFast.partByIds([part.schematicUuid]);
-   if(related.length===1&&target.textInstancePath&&part.schematicPath&&part.schematicPath!==target.textInstancePath+'/'+related[0].uuid)return null;
-  }
-  else if(source.kind==='schematic'&&target.kind==='pcb'&&part.uuid){
-   if(source.textInstancePath&&tFast.partsBySchematicPath){
-    const exactPath=tFast.partsBySchematicPath(source.textInstancePath+'/'+part.uuid);
-    if(exactPath.length===1)return exactPath[0];
-   }
-   related=tFast.partsBySchematicUuid(part.uuid);
-  }
-  else if(sameDrawing(source,target)&&part.uuid)related=tFast.partByIds([part.uuid]);
-  else return null;
-  return related.length===1?related[0]:null;
- }
- const sourceParts=source.getParts(),targetParts=target.getParts();
- const matches=sourceParts.filter(part=>ids.includes(part.uuid));
- if(matches.length!==1)return null;
- const part=matches[0];let related;
+ if(!ids.length)return null;
+ const fast=!Object.hasOwn(viewer,'getParts')&&viewer.inspector?.fastLookup;
+ const matches=fast?fast.partByIds(ids):viewer.getParts().filter(part=>ids.includes(part.uuid));
+ return matches.length===1?matches[0]:null;
+}
+
+const instanceSymbol=(instance,uuid)=>instance.replace(/\/$/,'')+'/'+uuid;
+
+/** An exact saved symbol UUID relationship, with sheet occurrence disambiguation. */
+export function linkedPart(source,target,selected){
+ const part=selectedPart(source,selected);
+ if(!part)return null;
+ const fast=!Object.hasOwn(target,'getParts')&&target.inspector?.fastLookup;
+ const byUuid=id=>fast?fast.partByIds([id]):target.getParts().filter(candidate=>candidate.uuid===id);
+ let related;
  if(source.kind==='pcb'&&target.kind==='schematic'&&part.schematicUuid){
-  related=targetParts.filter(candidate=>candidate.uuid===part.schematicUuid);
-  if(related.length===1&&target.textInstancePath&&part.schematicPath&&part.schematicPath!==target.textInstancePath+'/'+related[0].uuid)return null;
- }
- else if(source.kind==='schematic'&&target.kind==='pcb'&&part.uuid){
+  if(target.textInstancePath&&part.schematicPath&&part.schematicPath!==instanceSymbol(target.textInstancePath,part.schematicUuid))return null;
+  related=byUuid(part.schematicUuid);
+ }else if(source.kind==='schematic'&&target.kind==='pcb'&&part.uuid){
+  const parts=fast?null:target.getParts();
   if(source.textInstancePath){
-   const exact=targetParts.filter(candidate=>candidate.schematicPath===source.textInstancePath+'/'+part.uuid);
-   if(exact.length===1)return exact[0];
+   const path=instanceSymbol(source.textInstancePath,part.uuid);
+   const exact=fast?.partsBySchematicPath?fast.partsBySchematicPath(path):(parts||target.getParts()).filter(candidate=>candidate.schematicPath===path);
+   if(exact.length)return exact.length===1?exact[0]:null;
   }
-  related=targetParts.filter(candidate=>candidate.schematicUuid===part.uuid);
- }
- else if(sameDrawing(source,target)&&part.uuid)related=targetParts.filter(candidate=>candidate.uuid===part.uuid);
- else return null;
+  related=fast?fast.partsBySchematicUuid(part.uuid):parts.filter(candidate=>candidate.schematicUuid===part.uuid);
+  if(source.textInstancePath&&related.some(candidate=>candidate.schematicPath))return null;
+ }else if(sameDrawing(source,target)&&part.uuid){
+  related=byUuid(part.uuid);
+ }else return null;
  return related.length===1?related[0]:null;
 }
 

@@ -4,7 +4,7 @@
 <p align="center">
   <a href="LICENSE"><img alt="License: MPL 2.0" src="https://img.shields.io/badge/license-MPL_2.0-42dbca"></a>
   <a href="https://github.com/wayri/kicad-webview/actions/workflows/ci.yml"><img alt="Viewer checks" src="https://github.com/wayri/kicad-webview/actions/workflows/ci.yml/badge.svg?branch=main"></a>
-  <a href="https://github.com/wayri/kicad-webview/releases/tag/v1.2.5"><img alt="Release 1.2.5" src="https://img.shields.io/badge/version-1.2.5-2563eb"></a>
+  <a href="https://github.com/wayri/kicad-webview/releases/tag/v1.2.6"><img alt="Release 1.2.6" src="https://img.shields.io/badge/version-1.2.6-2563eb"></a>
   <a href="https://www.npmjs.com/package/@wayrisignals/kicad-webview"><img alt="npm" src="https://img.shields.io/npm/v/@wayrisignals/kicad-webview?color=cb3837"></a>
   <a href="https://wayri.github.io/kicad-webview/docs/"><img alt="Documentation" src="https://img.shields.io/badge/docs-online-blue"></a>
   <a href="https://wayri.github.io/kicad-webview/sponsor/"><img alt="Sponsor" src="https://img.shields.io/badge/Sponsor-development-ea4aaa?logo=githubsponsors&amp;logoColor=white"></a>
@@ -25,11 +25,11 @@ Use KiCad WebView to **embed a KiCad schematic or PCB on a website**, such as a 
 
 For reviewing saved revisions and project files from GitHub or GitLab, see [KiCad Online](https://github.com/wayri/KiCad-Online). The [KiCad viewer guide](https://wayri.github.io/kicad-viewer/) covers both workflows.
 
-## Quick Start (`v1.2.5`)
+## Quick Start (`v1.2.6`)
 
 ### npm / ES Module
 ```sh
-npm install @wayrisignals/kicad-webview@1.2.5
+npm install @wayrisignals/kicad-webview@1.2.6
 ```
 ```js
 import { Viewer } from '@wayrisignals/kicad-webview';
@@ -41,7 +41,7 @@ await viewer.load('/designs/project.zip', { view: '3d' });
 ### Direct CDN (No Build Step)
 ```html
 <div id="board" style="height: 70dvh; min-height: 360px"></div>
-<script src="https://cdn.jsdelivr.net/npm/@wayrisignals/kicad-webview@1.2.5/dist/kicad-webview.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@wayrisignals/kicad-webview@1.2.6/dist/kicad-webview.min.js"></script>
 <script>
   const viewer = new KiCadWebView.Viewer('#board', { theme: 'dark' });
   viewer.load('/designs/project.zip', { view: '3d' }).catch(console.error);

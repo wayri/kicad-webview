@@ -167,6 +167,27 @@ test('cross-selection links nets and multi-instance subsheet footprints across S
     assert.equal(project.viewers[1].path, 'channel.kicad_sch');
     assert.equal(project.viewers[1].textInstancePath, '/sheet-ch2');
     assert.equal(project.viewers[1].getSelection()?.uuid, 'sym-r-shared');
+
+    // The sheet file stays the same while the saved occurrence changes.
+    assert.equal(project.viewers[0].selectPart('fp-r101'), true);
+    await new Promise(resolve => setTimeout(resolve, 25));
+    assert.equal(project.viewers[1].path, 'channel.kicad_sch');
+    assert.equal(project.viewers[1].textInstancePath, '/sheet-ch1');
+    assert.equal(project.viewers[1].getSelection()?.uuid, 'sym-r-shared');
+
+    // Clearing the selection cancels a pending automatic occurrence switch.
+    const load = project.loadPaneFromProject.bind(project);
+    let complete;
+    project.loadPaneFromProject = (...args) => new Promise(resolve => {
+      complete = () => resolve(load(...args));
+    });
+    assert.equal(project.viewers[0].selectPart('fp-r201'), true);
+    assert.equal(typeof complete, 'function');
+    project.viewers[0].clearSelection();
+    await complete();
+    await new Promise(resolve => setTimeout(resolve, 25));
+    assert.equal(project.viewers[1].textInstancePath, '/sheet-ch1');
+    assert.equal(project.viewers[1].getSelection(), null);
   } finally {
     project.dispose();
   }

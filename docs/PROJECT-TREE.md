@@ -75,3 +75,7 @@ Browser checks covered linked schematic selection, tree navigation and SVG expor
 ## View controls (0.6.0)
 
 The independent tree provides Zoom in/out, Fit and Reset. `getCamera()` / `setCamera({zoom,x,y})` retain bounded zoom (0.35–2) and scroll offsets. `zoomBy`, `fit`, `resetView` and `clear` support host controls. Fit returns false while hidden; background/Alt-drag pans, node clicks remain selections, and touch scroll stays native. `clear()` cancels loading and releases hierarchy data while preserving its camera. Advanced project embeds also expose `openSheetBrowser()` / `closeSheetBrowser()`; search “sheet tree” or “minimap” to reopen the floating panel.
+
+## Find sheets in narrow embeds
+
+Tree mode shows compact rows with the root expanded one level by default. Hover or focus a row to identify the exact sheet name and path. Find a sheet searches sheet names and filenames, including collapsed descendants. Each result selects its saved instance. Clearing the search restores the previous branch expansion state. Switch to Blocks to browse the hierarchy diagram and expand grouped instances.
