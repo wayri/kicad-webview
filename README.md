@@ -14,6 +14,7 @@
   <a href="https://wayri.github.io/kicad-webview/">Live Demos</a> ·
   <a href="https://wayri.github.io/kicad-webview/docs/quick-start/">Quick Start</a> ·
   <a href="https://wayri.github.io/kicad-webview/docs/api/">API Reference</a> ·
+  <a href="https://wayri.github.io/kicad-webview/docs/performance/#layout-comparison">PCB Viewer Benchmarks</a> ·
   <a href="https://github.com/wayri/kicad-webview/releases">Releases</a>
 </p>
 
