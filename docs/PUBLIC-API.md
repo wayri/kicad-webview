@@ -1,6 +1,17 @@
-# Embed API 1.0
+# Public embed API
 
-Use the documented package entry point, not internal renderer globals. Public declarations ship in `types/index.d.ts`. `EMBED_API_VERSION` identifies the stable core contract. The legacy full ESM entry and classic `KiCadWebView` global expose the same compact viewer; `ProjectViewer` adds read-only project navigation. Browser visitors need no Node server.
+This reference covers the published SDK **1.2.7**, which implements the stable core contract `EMBED_API_VERSION === '1.0'`. See [stability and upgrades](API-STABILITY.md) and the [website API reference](https://wayri.github.io/kicad-webview/docs/api/).
+
+| Entry point | Use |
+| --- | --- |
+| `@wayrisignals/kicad-webview` | Full ESM viewer, project navigation, review, insets and utilities. Public declarations ship in [types/index.d.ts](../types/index.d.ts). |
+| `dist/kivi-viewer.js` | Full browser ESM. Call `registerKiCadViewer()` if you use the custom element. |
+| `dist/kicad-webview.min.js` | Classic browser script. Exposes `KiCadWebView` and registers the default custom element. |
+| `/lite` | Lightweight viewer and project-tree utilities. |
+| `/hierarchy`, `/bom`, `/results`, `/html` | Focused entry points for hierarchy, BoM, saved results and standalone HTML. |
+| `/integrations`, `/slack` | Experimental host adapters. |
+
+Browser visitors can use versioned [jsDelivr](https://cdn.jsdelivr.net/npm/@wayrisignals/kicad-webview@1.2.7/dist/kivi-viewer.js) or [UNPKG](https://unpkg.com/@wayrisignals/kicad-webview@1.2.7/dist/kivi-viewer.js) modules directly. Give the mount an explicit height.
 
 ```js
 const viewer = new KiCadWebView.Viewer('#board', {theme:'dark'});
@@ -8,9 +19,10 @@ viewer.addEventListener('ready', ({detail}) => console.log(detail.path, detail.v
 viewer.addEventListener('select', ({detail}) => console.log(detail.item));
 viewer.addEventListener('viewchange', ({detail}) => console.log(detail.view));
 viewer.addEventListener('error', ({detail}) => console.error(detail.message));
-await viewer.load('/design/project.json');
-const net = viewer.getNets().find(n => n.name === 'VCC');
-if (net) viewer.selectNet(net.id, {locate:true});
+if (await viewer.load('/design/project.json')) {
+  const net = viewer.getNets().find(n => n.name === 'VCC');
+  if (net) viewer.selectNet(net.id, {locate:true});
+}
 // Unmount: viewer.dispose();
 ```
 
@@ -24,7 +36,7 @@ Events are native CustomEvents with typed `detail`: `ready` (path/view/revision/
 
 Lifecycle: mount one viewer per container; independent containers have independent cameras, layers and source state. Dispose before reusing a container. Disposal aborts pending work, unregisters listeners and releases renderer resources. In React/Vue/etc., create in mount/effect and call dispose in cleanup; do not create a new instance during every render. A minimal framework-independent lifecycle is `const v = new Viewer(element); await v.load(url); return () => v.dispose()`.
 
-Use static self-hosted assets with an explicit mount height. Cross-origin source downloads require CORS; library credentials are omit by default, with explicit same-origin only. This API is not a cross-origin iframe command bridge. Do not send private/signed URLs through public embed links. Comments, authentication services, native CAD editing, native ERC/DRC/solver execution and extension review workflows are outside the library contract.
+Use static self-hosted assets with an explicit mount height. Cross-origin source downloads require CORS; library credentials are omit by default, with explicit same-origin only. This API is not a cross-origin iframe command bridge. Do not send private/signed URLs through public embed links. Use [review comments](#review-comments) for saved sidecars or a host-supplied write adapter. Native CAD editing, authentication and solver execution remain host responsibilities.
 
 ## 3D appearance and statistics
 
