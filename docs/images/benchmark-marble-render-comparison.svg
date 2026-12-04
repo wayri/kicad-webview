@@ -1,0 +1,403 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="1926" viewBox="0 0 1120 1926" role="img" aria-labelledby="title desc">
+  <title id="title">KiCad WebView PCB Layout benchmark comparison</title>
+  <desc id="desc">The same measurements, rows and columns as the README benchmark tables. Peak RAM is the sampled sum of Chrome process working sets.</desc>
+  <style>
+    text { font: 14px system-ui, sans-serif; fill: #e9f1f5; }
+    .title { font-size: 24px; font-weight: 700; }
+    .section { font-size: 18px; font-weight: 700; }
+    .board { font-size: 15px; font-weight: 650; }
+    .header, .caption { font-size: 13px; fill: #bacdd7; }
+    .candidate text { fill: #83e2c6; font-weight: 600; }
+    .card { fill: #1d262e; stroke: #44535e; }
+  </style>
+  <rect width="100%" height="100%" rx="12" fill="#13191e"/>
+  <text class="title" x="24" y="33">KiCad WebView PCB Layout benchmark</text>
+  <text class="caption" x="24" y="57">Chrome 158 / Intel Arc 140T / three trials per viewer and board</text>
+  <text class="section" x="24" y="88">Load, memory and input response</text>
+  <rect class="card" x="20" y="104" width="1080" height="170" rx="8"/>
+  <text class="board" x="34" y="127">KERO Encoder</text>
+  <text class="header" x="34" y="150" text-anchor="start">Viewer</text>
+  <text class="header" x="347" y="150" text-anchor="middle">Ready</text>
+  <text class="header" x="485" y="150" text-anchor="middle">JS heap</text>
+  <text class="header" x="622" y="150" text-anchor="middle">Peak RAM¹</text>
+  <text class="header" x="760" y="150" text-anchor="middle">Wheel response p95</text>
+  <text class="header" x="898" y="150" text-anchor="middle">Final draw</text>
+  <text class="header" x="1035" y="150" text-anchor="middle">Part select p50 / p95</text>
+  <g class="candidate">
+    <text x="34" y="172" text-anchor="start">WebView optimized candidate</text>
+    <text x="347" y="172" text-anchor="middle">162 ms</text>
+    <text x="485" y="172" text-anchor="middle">10.1 MiB</text>
+    <text x="622" y="172" text-anchor="middle">816.2 MiB</text>
+    <text x="760" y="172" text-anchor="middle">17.5 ms</text>
+    <text x="898" y="172" text-anchor="middle">107 ms</text>
+    <text x="1035" y="172" text-anchor="middle">0.6 ms / 1.3 ms</text>
+  </g>
+  <g class="viewer">
+    <text x="34" y="198" text-anchor="start">KiCanvas</text>
+    <text x="347" y="198" text-anchor="middle">171 ms</text>
+    <text x="485" y="198" text-anchor="middle">5.0 MiB</text>
+    <text x="622" y="198" text-anchor="middle">896.2 MiB</text>
+    <text x="760" y="198" text-anchor="middle">17.9 ms</text>
+    <text x="898" y="198" text-anchor="middle">17 ms</text>
+    <text x="1035" y="198" text-anchor="middle">—</text>
+  </g>
+  <g class="viewer">
+    <text x="34" y="224" text-anchor="start">Huaqiu ECAD Viewer SDK</text>
+    <text x="347" y="224" text-anchor="middle">211 ms</text>
+    <text x="485" y="224" text-anchor="middle">7.2 MiB</text>
+    <text x="622" y="224" text-anchor="middle">940.6 MiB</text>
+    <text x="760" y="224" text-anchor="middle">17 ms</text>
+    <text x="898" y="224" text-anchor="middle">10 ms</text>
+    <text x="1035" y="224" text-anchor="middle">—</text>
+  </g>
+  <g class="viewer">
+    <text x="34" y="250" text-anchor="start">KiCad Prism browser engine</text>
+    <text x="347" y="250" text-anchor="middle">268 ms</text>
+    <text x="485" y="250" text-anchor="middle">9.0 MiB</text>
+    <text x="622" y="250" text-anchor="middle">904.0 MiB</text>
+    <text x="760" y="250" text-anchor="middle">16.9 ms</text>
+    <text x="898" y="250" text-anchor="middle">11 ms</text>
+    <text x="1035" y="250" text-anchor="middle">—</text>
+  </g>
+  <rect class="card" x="20" y="285" width="1080" height="170" rx="8"/>
+  <text class="board" x="34" y="308">OLIMEX ESP32-P4-DevKit Rev D1</text>
+  <text class="header" x="34" y="331" text-anchor="start">Viewer</text>
+  <text class="header" x="347" y="331" text-anchor="middle">Ready</text>
+  <text class="header" x="485" y="331" text-anchor="middle">JS heap</text>
+  <text class="header" x="622" y="331" text-anchor="middle">Peak RAM¹</text>
+  <text class="header" x="760" y="331" text-anchor="middle">Wheel response p95</text>
+  <text class="header" x="898" y="331" text-anchor="middle">Final draw</text>
+  <text class="header" x="1035" y="331" text-anchor="middle">Part select p50 / p95</text>
+  <g class="candidate">
+    <text x="34" y="353" text-anchor="start">WebView optimized candidate</text>
+    <text x="347" y="353" text-anchor="middle">268 ms</text>
+    <text x="485" y="353" text-anchor="middle">23.9 MiB</text>
+    <text x="622" y="353" text-anchor="middle">933.6 MiB</text>
+    <text x="760" y="353" text-anchor="middle">17.3 ms</text>
+    <text x="898" y="353" text-anchor="middle">116 ms</text>
+    <text x="1035" y="353" text-anchor="middle">2.8 ms / 4.7 ms</text>
+  </g>
+  <g class="viewer">
+    <text x="34" y="379" text-anchor="start">KiCanvas</text>
+    <text x="347" y="379" text-anchor="middle">506 ms</text>
+    <text x="485" y="379" text-anchor="middle">10.4 MiB</text>
+    <text x="622" y="379" text-anchor="middle">1135.6 MiB</text>
+    <text x="760" y="379" text-anchor="middle">17.3 ms</text>
+    <text x="898" y="379" text-anchor="middle">11 ms</text>
+    <text x="1035" y="379" text-anchor="middle">—</text>
+  </g>
+  <g class="viewer">
+    <text x="34" y="405" text-anchor="start">Huaqiu ECAD Viewer SDK</text>
+    <text x="347" y="405" text-anchor="middle">350 ms</text>
+    <text x="485" y="405" text-anchor="middle">11.6 MiB</text>
+    <text x="622" y="405" text-anchor="middle">1020.7 MiB</text>
+    <text x="760" y="405" text-anchor="middle">17.4 ms</text>
+    <text x="898" y="405" text-anchor="middle">16 ms</text>
+    <text x="1035" y="405" text-anchor="middle">—</text>
+  </g>
+  <g class="viewer">
+    <text x="34" y="431" text-anchor="start">KiCad Prism browser engine</text>
+    <text x="347" y="431" text-anchor="middle">454 ms</text>
+    <text x="485" y="431" text-anchor="middle">20.6 MiB</text>
+    <text x="622" y="431" text-anchor="middle">1044.2 MiB</text>
+    <text x="760" y="431" text-anchor="middle">17.1 ms</text>
+    <text x="898" y="431" text-anchor="middle">11 ms</text>
+    <text x="1035" y="431" text-anchor="middle">—</text>
+  </g>
+  <rect class="card" x="20" y="466" width="1080" height="196" rx="8"/>
+  <text class="board" x="34" y="489">Berkeley Lab Marble</text>
+  <text class="header" x="34" y="512" text-anchor="start">Viewer</text>
+  <text class="header" x="347" y="512" text-anchor="middle">Ready</text>
+  <text class="header" x="485" y="512" text-anchor="middle">JS heap</text>
+  <text class="header" x="622" y="512" text-anchor="middle">Peak RAM¹</text>
+  <text class="header" x="760" y="512" text-anchor="middle">Wheel response p95</text>
+  <text class="header" x="898" y="512" text-anchor="middle">Final draw</text>
+  <text class="header" x="1035" y="512" text-anchor="middle">Part select p50 / p95</text>
+  <g class="candidate">
+    <text x="34" y="534" text-anchor="start">WebView optimized candidate</text>
+    <text x="347" y="534" text-anchor="middle">2.26 s</text>
+    <text x="485" y="534" text-anchor="middle">204.2 MiB</text>
+    <text x="622" y="534" text-anchor="middle">1563.6 MiB</text>
+    <text x="760" y="534" text-anchor="middle">25.5 ms</text>
+    <text x="898" y="534" text-anchor="middle">101 ms</text>
+    <text x="1035" y="534" text-anchor="middle">17.2 ms / 20.9 ms</text>
+  </g>
+  <g class="viewer">
+    <text x="34" y="560" text-anchor="start">WebView 1.2.7</text>
+    <text x="347" y="560" text-anchor="middle">2.64 s</text>
+    <text x="485" y="560" text-anchor="middle">256.6 MiB</text>
+    <text x="622" y="560" text-anchor="middle">1662.7 MiB</text>
+    <text x="760" y="560" text-anchor="middle">24.1 ms</text>
+    <text x="898" y="560" text-anchor="middle">304 ms</text>
+    <text x="1035" y="560" text-anchor="middle">9.7 ms / 23.8 ms</text>
+  </g>
+  <g class="viewer">
+    <text x="34" y="586" text-anchor="start">KiCanvas</text>
+    <text x="347" y="586" text-anchor="middle">10.33 s</text>
+    <text x="485" y="586" text-anchor="middle">97.5 MiB</text>
+    <text x="622" y="586" text-anchor="middle">1791.8 MiB</text>
+    <text x="760" y="586" text-anchor="middle">25.4 ms</text>
+    <text x="898" y="586" text-anchor="middle">11 ms</text>
+    <text x="1035" y="586" text-anchor="middle">—</text>
+  </g>
+  <g class="viewer">
+    <text x="34" y="612" text-anchor="start">Huaqiu ECAD Viewer SDK</text>
+    <text x="347" y="612" text-anchor="middle">8.77 s</text>
+    <text x="485" y="612" text-anchor="middle">94.5 MiB</text>
+    <text x="622" y="612" text-anchor="middle">1684.5 MiB</text>
+    <text x="760" y="612" text-anchor="middle">23.1 ms</text>
+    <text x="898" y="612" text-anchor="middle">18 ms</text>
+    <text x="1035" y="612" text-anchor="middle">—</text>
+  </g>
+  <g class="viewer">
+    <text x="34" y="638" text-anchor="start">KiCad Prism browser engine</text>
+    <text x="347" y="638" text-anchor="middle">3.21 s</text>
+    <text x="485" y="638" text-anchor="middle">100.2 MiB</text>
+    <text x="622" y="638" text-anchor="middle">2139.3 MiB</text>
+    <text x="760" y="638" text-anchor="middle">23.4 ms</text>
+    <text x="898" y="638" text-anchor="middle">15 ms</text>
+    <text x="1035" y="638" text-anchor="middle">—</text>
+  </g>
+  <text class="section" x="24" y="698">Wheel and pan frame pacing</text>
+  <rect class="card" x="20" y="714" width="1080" height="170" rx="8"/>
+  <text class="board" x="34" y="737">KERO Encoder</text>
+  <text class="header" x="34" y="760" text-anchor="start">Viewer</text>
+  <text class="header" x="347" y="760" text-anchor="middle">Wheel FPS</text>
+  <text class="header" x="485" y="760" text-anchor="middle">Wheel p95 / p99</text>
+  <text class="header" x="622" y="760" text-anchor="middle">Wheel &gt;33 ms</text>
+  <text class="header" x="760" y="760" text-anchor="middle">Pan FPS</text>
+  <text class="header" x="898" y="760" text-anchor="middle">Pan p95 / p99</text>
+  <text class="header" x="1035" y="760" text-anchor="middle">Pan &gt;33 ms</text>
+  <g class="candidate">
+    <text x="34" y="782" text-anchor="start">WebView optimized candidate</text>
+    <text x="347" y="782" text-anchor="middle">120.5</text>
+    <text x="485" y="782" text-anchor="middle">8.6 ms / 8.7 ms</text>
+    <text x="622" y="782" text-anchor="middle">0.00%</text>
+    <text x="760" y="782" text-anchor="middle">120.5</text>
+    <text x="898" y="782" text-anchor="middle">8.6 ms / 8.7 ms</text>
+    <text x="1035" y="782" text-anchor="middle">0.00%</text>
+  </g>
+  <g class="viewer">
+    <text x="34" y="808" text-anchor="start">KiCanvas</text>
+    <text x="347" y="808" text-anchor="middle">120.5</text>
+    <text x="485" y="808" text-anchor="middle">8.6 ms / 8.7 ms</text>
+    <text x="622" y="808" text-anchor="middle">0.00%</text>
+    <text x="760" y="808" text-anchor="middle">120.5</text>
+    <text x="898" y="808" text-anchor="middle">8.6 ms / 8.7 ms</text>
+    <text x="1035" y="808" text-anchor="middle">0.00%</text>
+  </g>
+  <g class="viewer">
+    <text x="34" y="834" text-anchor="start">Huaqiu ECAD Viewer SDK</text>
+    <text x="347" y="834" text-anchor="middle">120.5</text>
+    <text x="485" y="834" text-anchor="middle">8.6 ms / 8.7 ms</text>
+    <text x="622" y="834" text-anchor="middle">0.00%</text>
+    <text x="760" y="834" text-anchor="middle">120.5</text>
+    <text x="898" y="834" text-anchor="middle">8.6 ms / 8.7 ms</text>
+    <text x="1035" y="834" text-anchor="middle">0.00%</text>
+  </g>
+  <g class="viewer">
+    <text x="34" y="860" text-anchor="start">KiCad Prism browser engine</text>
+    <text x="347" y="860" text-anchor="middle">120.5</text>
+    <text x="485" y="860" text-anchor="middle">8.6 ms / 8.7 ms</text>
+    <text x="622" y="860" text-anchor="middle">0.00%</text>
+    <text x="760" y="860" text-anchor="middle">120.5</text>
+    <text x="898" y="860" text-anchor="middle">8.6 ms / 8.7 ms</text>
+    <text x="1035" y="860" text-anchor="middle">0.00%</text>
+  </g>
+  <rect class="card" x="20" y="895" width="1080" height="170" rx="8"/>
+  <text class="board" x="34" y="918">OLIMEX ESP32-P4-DevKit Rev D1</text>
+  <text class="header" x="34" y="941" text-anchor="start">Viewer</text>
+  <text class="header" x="347" y="941" text-anchor="middle">Wheel FPS</text>
+  <text class="header" x="485" y="941" text-anchor="middle">Wheel p95 / p99</text>
+  <text class="header" x="622" y="941" text-anchor="middle">Wheel &gt;33 ms</text>
+  <text class="header" x="760" y="941" text-anchor="middle">Pan FPS</text>
+  <text class="header" x="898" y="941" text-anchor="middle">Pan p95 / p99</text>
+  <text class="header" x="1035" y="941" text-anchor="middle">Pan &gt;33 ms</text>
+  <g class="candidate">
+    <text x="34" y="963" text-anchor="start">WebView optimized candidate</text>
+    <text x="347" y="963" text-anchor="middle">120.5</text>
+    <text x="485" y="963" text-anchor="middle">8.6 ms / 8.7 ms</text>
+    <text x="622" y="963" text-anchor="middle">0.00%</text>
+    <text x="760" y="963" text-anchor="middle">120.5</text>
+    <text x="898" y="963" text-anchor="middle">8.6 ms / 8.7 ms</text>
+    <text x="1035" y="963" text-anchor="middle">0.00%</text>
+  </g>
+  <g class="viewer">
+    <text x="34" y="989" text-anchor="start">KiCanvas</text>
+    <text x="347" y="989" text-anchor="middle">120.5</text>
+    <text x="485" y="989" text-anchor="middle">8.6 ms / 8.7 ms</text>
+    <text x="622" y="989" text-anchor="middle">0.00%</text>
+    <text x="760" y="989" text-anchor="middle">120.5</text>
+    <text x="898" y="989" text-anchor="middle">8.7 ms / 8.7 ms</text>
+    <text x="1035" y="989" text-anchor="middle">0.00%</text>
+  </g>
+  <g class="viewer">
+    <text x="34" y="1015" text-anchor="start">Huaqiu ECAD Viewer SDK</text>
+    <text x="347" y="1015" text-anchor="middle">120.5</text>
+    <text x="485" y="1015" text-anchor="middle">8.6 ms / 8.7 ms</text>
+    <text x="622" y="1015" text-anchor="middle">0.00%</text>
+    <text x="760" y="1015" text-anchor="middle">120.5</text>
+    <text x="898" y="1015" text-anchor="middle">8.6 ms / 8.7 ms</text>
+    <text x="1035" y="1015" text-anchor="middle">0.00%</text>
+  </g>
+  <g class="viewer">
+    <text x="34" y="1041" text-anchor="start">KiCad Prism browser engine</text>
+    <text x="347" y="1041" text-anchor="middle">120.5</text>
+    <text x="485" y="1041" text-anchor="middle">8.6 ms / 8.7 ms</text>
+    <text x="622" y="1041" text-anchor="middle">0.00%</text>
+    <text x="760" y="1041" text-anchor="middle">120.5</text>
+    <text x="898" y="1041" text-anchor="middle">8.6 ms / 8.7 ms</text>
+    <text x="1035" y="1041" text-anchor="middle">0.00%</text>
+  </g>
+  <rect class="card" x="20" y="1076" width="1080" height="196" rx="8"/>
+  <text class="board" x="34" y="1099">Berkeley Lab Marble</text>
+  <text class="header" x="34" y="1122" text-anchor="start">Viewer</text>
+  <text class="header" x="347" y="1122" text-anchor="middle">Wheel FPS</text>
+  <text class="header" x="485" y="1122" text-anchor="middle">Wheel p95 / p99</text>
+  <text class="header" x="622" y="1122" text-anchor="middle">Wheel &gt;33 ms</text>
+  <text class="header" x="760" y="1122" text-anchor="middle">Pan FPS</text>
+  <text class="header" x="898" y="1122" text-anchor="middle">Pan p95 / p99</text>
+  <text class="header" x="1035" y="1122" text-anchor="middle">Pan &gt;33 ms</text>
+  <g class="candidate">
+    <text x="34" y="1144" text-anchor="start">WebView optimized candidate</text>
+    <text x="347" y="1144" text-anchor="middle">120.5</text>
+    <text x="485" y="1144" text-anchor="middle">8.7 ms / 16.7 ms</text>
+    <text x="622" y="1144" text-anchor="middle">0.00%</text>
+    <text x="760" y="1144" text-anchor="middle">120.5</text>
+    <text x="898" y="1144" text-anchor="middle">9.2 ms / 16.7 ms</text>
+    <text x="1035" y="1144" text-anchor="middle">0.00%</text>
+  </g>
+  <g class="viewer">
+    <text x="34" y="1170" text-anchor="start">WebView 1.2.7</text>
+    <text x="347" y="1170" text-anchor="middle">120.5</text>
+    <text x="485" y="1170" text-anchor="middle">8.7 ms / 16.6 ms</text>
+    <text x="622" y="1170" text-anchor="middle">0.00%</text>
+    <text x="760" y="1170" text-anchor="middle">120.5</text>
+    <text x="898" y="1170" text-anchor="middle">8.7 ms / 16.7 ms</text>
+    <text x="1035" y="1170" text-anchor="middle">0.00%</text>
+  </g>
+  <g class="viewer">
+    <text x="34" y="1196" text-anchor="start">KiCanvas</text>
+    <text x="347" y="1196" text-anchor="middle">120.5</text>
+    <text x="485" y="1196" text-anchor="middle">16.3 ms / 16.7 ms</text>
+    <text x="622" y="1196" text-anchor="middle">0.00%</text>
+    <text x="760" y="1196" text-anchor="middle">120.5</text>
+    <text x="898" y="1196" text-anchor="middle">8.7 ms / 16.7 ms</text>
+    <text x="1035" y="1196" text-anchor="middle">0.00%</text>
+  </g>
+  <g class="viewer">
+    <text x="34" y="1222" text-anchor="start">Huaqiu ECAD Viewer SDK</text>
+    <text x="347" y="1222" text-anchor="middle">119.0</text>
+    <text x="485" y="1222" text-anchor="middle">16.4 ms / 16.7 ms</text>
+    <text x="622" y="1222" text-anchor="middle">0.00%</text>
+    <text x="760" y="1222" text-anchor="middle">120.5</text>
+    <text x="898" y="1222" text-anchor="middle">16.2 ms / 16.7 ms</text>
+    <text x="1035" y="1222" text-anchor="middle">0.00%</text>
+  </g>
+  <g class="viewer">
+    <text x="34" y="1248" text-anchor="start">KiCad Prism browser engine</text>
+    <text x="347" y="1248" text-anchor="middle">120.5</text>
+    <text x="485" y="1248" text-anchor="middle">8.8 ms / 16.7 ms</text>
+    <text x="622" y="1248" text-anchor="middle">0.00%</text>
+    <text x="760" y="1248" text-anchor="middle">120.5</text>
+    <text x="898" y="1248" text-anchor="middle">9.1 ms / 16.6 ms</text>
+    <text x="1035" y="1248" text-anchor="middle">0.00%</text>
+  </g>
+  <text class="section" x="24" y="1308">GPU draw time</text>
+  <rect class="card" x="20" y="1324" width="1080" height="170" rx="8"/>
+  <text class="board" x="34" y="1347">KERO Encoder</text>
+  <text class="header" x="34" y="1370" text-anchor="start">Viewer</text>
+  <text class="header" x="416" y="1370" text-anchor="middle">Wheel GPU p95</text>
+  <text class="header" x="691" y="1370" text-anchor="middle">Pan GPU p95</text>
+  <text class="header" x="966" y="1370" text-anchor="middle">Final GPU draw</text>
+  <g class="candidate">
+    <text x="34" y="1392" text-anchor="start">WebView optimized candidate</text>
+    <text x="416" y="1392" text-anchor="middle">0.50 ms</text>
+    <text x="691" y="1392" text-anchor="middle">0.61 ms</text>
+    <text x="966" y="1392" text-anchor="middle">0.35 ms</text>
+  </g>
+  <g class="viewer">
+    <text x="34" y="1418" text-anchor="start">KiCanvas</text>
+    <text x="416" y="1418" text-anchor="middle">0.44 ms</text>
+    <text x="691" y="1418" text-anchor="middle">0.43 ms</text>
+    <text x="966" y="1418" text-anchor="middle">0.27 ms</text>
+  </g>
+  <g class="viewer">
+    <text x="34" y="1444" text-anchor="start">Huaqiu ECAD Viewer SDK</text>
+    <text x="416" y="1444" text-anchor="middle">0.91 ms</text>
+    <text x="691" y="1444" text-anchor="middle">0.87 ms</text>
+    <text x="966" y="1444" text-anchor="middle">0.77 ms</text>
+  </g>
+  <g class="viewer">
+    <text x="34" y="1470" text-anchor="start">KiCad Prism browser engine</text>
+    <text x="416" y="1470" text-anchor="middle">1.78 ms</text>
+    <text x="691" y="1470" text-anchor="middle">0.98 ms</text>
+    <text x="966" y="1470" text-anchor="middle">1.01 ms</text>
+  </g>
+  <rect class="card" x="20" y="1505" width="1080" height="170" rx="8"/>
+  <text class="board" x="34" y="1528">OLIMEX ESP32-P4-DevKit Rev D1</text>
+  <text class="header" x="34" y="1551" text-anchor="start">Viewer</text>
+  <text class="header" x="416" y="1551" text-anchor="middle">Wheel GPU p95</text>
+  <text class="header" x="691" y="1551" text-anchor="middle">Pan GPU p95</text>
+  <text class="header" x="966" y="1551" text-anchor="middle">Final GPU draw</text>
+  <g class="candidate">
+    <text x="34" y="1573" text-anchor="start">WebView optimized candidate</text>
+    <text x="416" y="1573" text-anchor="middle">0.25 ms</text>
+    <text x="691" y="1573" text-anchor="middle">3.32 ms</text>
+    <text x="966" y="1573" text-anchor="middle">4.04 ms</text>
+  </g>
+  <g class="viewer">
+    <text x="34" y="1599" text-anchor="start">KiCanvas</text>
+    <text x="416" y="1599" text-anchor="middle">2.48 ms</text>
+    <text x="691" y="1599" text-anchor="middle">2.01 ms</text>
+    <text x="966" y="1599" text-anchor="middle">1.88 ms</text>
+  </g>
+  <g class="viewer">
+    <text x="34" y="1625" text-anchor="start">Huaqiu ECAD Viewer SDK</text>
+    <text x="416" y="1625" text-anchor="middle">2.51 ms</text>
+    <text x="691" y="1625" text-anchor="middle">2.87 ms</text>
+    <text x="966" y="1625" text-anchor="middle">1.67 ms</text>
+  </g>
+  <g class="viewer">
+    <text x="34" y="1651" text-anchor="start">KiCad Prism browser engine</text>
+    <text x="416" y="1651" text-anchor="middle">2.98 ms</text>
+    <text x="691" y="1651" text-anchor="middle">2.46 ms</text>
+    <text x="966" y="1651" text-anchor="middle">1.52 ms</text>
+  </g>
+  <rect class="card" x="20" y="1686" width="1080" height="196" rx="8"/>
+  <text class="board" x="34" y="1709">Berkeley Lab Marble</text>
+  <text class="header" x="34" y="1732" text-anchor="start">Viewer</text>
+  <text class="header" x="416" y="1732" text-anchor="middle">Wheel GPU p95</text>
+  <text class="header" x="691" y="1732" text-anchor="middle">Pan GPU p95</text>
+  <text class="header" x="966" y="1732" text-anchor="middle">Final GPU draw</text>
+  <g class="candidate">
+    <text x="34" y="1754" text-anchor="start">WebView optimized candidate</text>
+    <text x="416" y="1754" text-anchor="middle">0.70 ms</text>
+    <text x="691" y="1754" text-anchor="middle">7.34 ms</text>
+    <text x="966" y="1754" text-anchor="middle">13.88 ms</text>
+  </g>
+  <g class="viewer">
+    <text x="34" y="1780" text-anchor="start">WebView 1.2.7</text>
+    <text x="416" y="1780" text-anchor="middle">0.66 ms</text>
+    <text x="691" y="1780" text-anchor="middle">12.71 ms</text>
+    <text x="966" y="1780" text-anchor="middle">9.64 ms</text>
+  </g>
+  <g class="viewer">
+    <text x="34" y="1806" text-anchor="start">KiCanvas</text>
+    <text x="416" y="1806" text-anchor="middle">13.40 ms</text>
+    <text x="691" y="1806" text-anchor="middle">11.66 ms</text>
+    <text x="966" y="1806" text-anchor="middle">10.83 ms</text>
+  </g>
+  <g class="viewer">
+    <text x="34" y="1832" text-anchor="start">Huaqiu ECAD Viewer SDK</text>
+    <text x="416" y="1832" text-anchor="middle">18.73 ms</text>
+    <text x="691" y="1832" text-anchor="middle">20.00 ms</text>
+    <text x="966" y="1832" text-anchor="middle">15.77 ms</text>
+  </g>
+  <g class="viewer">
+    <text x="34" y="1858" text-anchor="start">KiCad Prism browser engine</text>
+    <text x="416" y="1858" text-anchor="middle">23.40 ms</text>
+    <text x="691" y="1858" text-anchor="middle">15.77 ms</text>
+    <text x="966" y="1858" text-anchor="middle">11.38 ms</text>
+  </g>
+</svg>

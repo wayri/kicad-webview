@@ -11,6 +11,7 @@ jobs:
         with:
           node-version: '22'
           cache: npm
+      - run: node scripts/render-benchmark-comparison.mjs --check
       - run: npm ci
       - run: npm run build:3d
       - run: npm run build

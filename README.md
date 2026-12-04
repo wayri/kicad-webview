@@ -92,9 +92,11 @@ node skills/kicad-webview-live-preview/scripts/live_preview.mjs /path/to/kicad-p
 
 ## Performance Benchmarks
 
-![Three-board PCB Layout benchmark for the optimized WebView candidate, KiCanvas, Huaqiu ECAD Viewer SDK and KiCad Prism](docs/images/benchmark-marble-render.svg)
+![Three-board PCB Layout benchmark for the optimized WebView candidate, KiCanvas, Huaqiu ECAD Viewer SDK and KiCad Prism](docs/images/benchmark-marble-render-comparison.svg)
 
 On Marble, the candidate reduced median final post-zoom draw time from **304 ms to 101 ms** and retained JavaScript heap from **256.6 MiB to 204.2 MiB** against published WebView 1.2.7. Sampled peak Chrome working set changed from **1662.7 MiB to 1563.6 MiB**. The final GPU draw took **13.88 ms** versus **9.64 ms** on 1.2.7. Timings below use a local candidate build from this source, alongside the three comparison engines.
+
+<!-- benchmark tables:start -->
 
 ### Load, memory and input response
 
@@ -109,7 +111,7 @@ On Marble, the candidate reduced median final post-zoom draw time from **304 ms 
 | OLIMEX ESP32-P4-DevKit Rev D1 | Huaqiu ECAD Viewer SDK | 350 ms | 11.6 MiB | 1020.7 MiB | 17.4 ms | 16 ms | — |
 | OLIMEX ESP32-P4-DevKit Rev D1 | KiCad Prism browser engine | 454 ms | 20.6 MiB | 1044.2 MiB | 17.1 ms | 11 ms | — |
 | Berkeley Lab Marble | WebView optimized candidate | 2.26 s | 204.2 MiB | 1563.6 MiB | 25.5 ms | 101 ms | 17.2 ms / 20.9 ms |
-| Berkeley Lab Marble | WebView 1.2.7 | 2.64 s | 256.6 MiB | 1662.7 MiB | 24.1 ms | 304 ms | — |
+| Berkeley Lab Marble | WebView 1.2.7 | 2.64 s | 256.6 MiB | 1662.7 MiB | 24.1 ms | 304 ms | 9.7 ms / 23.8 ms |
 | Berkeley Lab Marble | KiCanvas | 10.33 s | 97.5 MiB | 1791.8 MiB | 25.4 ms | 11 ms | — |
 | Berkeley Lab Marble | Huaqiu ECAD Viewer SDK | 8.77 s | 94.5 MiB | 1684.5 MiB | 23.1 ms | 18 ms | — |
 | Berkeley Lab Marble | KiCad Prism browser engine | 3.21 s | 100.2 MiB | 2139.3 MiB | 23.4 ms | 15 ms | — |
@@ -149,6 +151,8 @@ On Marble, the candidate reduced median final post-zoom draw time from **304 ms 
 | Berkeley Lab Marble | KiCanvas | 13.40 ms | 11.66 ms | 10.83 ms |
 | Berkeley Lab Marble | Huaqiu ECAD Viewer SDK | 18.73 ms | 20.00 ms | 15.77 ms |
 | Berkeley Lab Marble | KiCad Prism browser engine | 23.40 ms | 15.77 ms | 11.38 ms |
+
+<!-- benchmark tables:end -->
 
 **Ready** covers viewer initialization, local PCB loading, and the first draw plus two animation frames. **Wheel response** is input-to-next-frame latency. **Final draw** is elapsed time from the last wheel input to the last observed drawing call. Frame gaps use browser animation-frame timestamps. FPS is derived from the median frame gap. Heap is read after navigation and input settle, followed by garbage collection. **¹ Peak RAM** is the sampled sum of the Chrome process working sets across load and both gestures. Shared pages can appear in multiple working sets. The browser is reused with back/forward caching disabled. Part selection measures the synchronous WebView footprint UUID API call, excluding paint. Dashes indicate unmeasured values.
 
