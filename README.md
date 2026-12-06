@@ -4,7 +4,7 @@
 <p align="center">
   <a href="LICENSE"><img alt="License: MPL 2.0" src="https://img.shields.io/badge/license-MPL_2.0-42dbca"></a>
   <a href="https://github.com/wayri/kicad-webview/actions/workflows/ci.yml"><img alt="Viewer checks" src="https://github.com/wayri/kicad-webview/actions/workflows/ci.yml/badge.svg?branch=main"></a>
-  <a href="https://github.com/wayri/kicad-webview/releases/tag/v1.2.7"><img alt="Release 1.2.7" src="https://img.shields.io/badge/version-1.2.7-2563eb"></a>
+  <a href="https://github.com/wayri/kicad-webview/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/wayri/kicad-webview?color=2563eb"></a>
   <a href="https://www.npmjs.com/package/@wayrisignals/kicad-webview"><img alt="npm" src="https://img.shields.io/npm/v/@wayrisignals/kicad-webview?color=cb3837"></a>
   <a href="https://wayri.github.io/kicad-webview/docs/"><img alt="Documentation" src="https://img.shields.io/badge/docs-online-blue"></a>
   <a href="https://wayri.github.io/kicad-webview/sponsor/"><img alt="Sponsor" src="https://img.shields.io/badge/Sponsor-development-ea4aaa?logo=githubsponsors&amp;logoColor=white"></a>
@@ -14,7 +14,9 @@
   <a href="https://wayri.github.io/kicad-webview/">Live Demos</a> ·
   <a href="https://wayri.github.io/kicad-webview/docs/quick-start/">Quick Start</a> ·
   <a href="https://wayri.github.io/kicad-webview/docs/api/">API Reference</a> ·
+  <a href="https://wayri.github.io/kicad-viewer/">Viewer Guide</a> ·
   <a href="https://wayri.github.io/kicad-webview/docs/performance/#layout-comparison">PCB Viewer Benchmarks</a> ·
+  <a href="https://wayri.github.io/llms.txt">LLM Index</a> ·
   <a href="https://github.com/wayri/kicad-webview/releases">Releases</a>
 </p>
 
@@ -185,6 +187,17 @@ The benchmark used three rotated trials on each board and viewer, with identical
 
 A dash means the linked documentation does not establish that capability. The performance tests cover the browser PCB engines. The feature table also includes documented features of the complete applications. [WebView API](docs/PUBLIC-API.md) · [KiCanvas embeds](https://kicanvas.org/embedding/) · [Huaqiu ECAD Viewer](https://github.com/Huaqiu-Electronics/ecad-viewer#readme) · [KiCad Prism](https://github.com/krishna-swaroop/KiCAD-Prism#readme)
 
+## Frequently Asked Questions (FAQ)
+
+- **How do I embed an interactive KiCad PCB or schematic in HTML, GitHub Pages, Docusaurus, MkDocs, or a web app?**
+  Install `@wayrisignals/kicad-webview` from npm (`import { Viewer } from '@wayrisignals/kicad-webview'`), load the single CDN script (`kicad-webview.min.js`) with zero build step, or drop in `embed.html` as an `<iframe>`. Everything renders client-side in WebGL2 with no backend server.
+- **When should I choose KiCad WebView vs. KiCad Online vs. KiCanvas vs. InteractiveHtmlBom?**
+  Choose **KiCad WebView** (`MPL-2.0`) to embed interactive 2D schematics, PCB layouts, 3D boards, Gerbers/Excellon, BoMs, or saved analysis overlays into your own website or app, or to export a single-file offline HTML viewer. Choose **[KiCad Online](https://github.com/wayri/KiCad-Online)** to inspect, diff, and comment on KiCad repositories directly in Chrome, Firefox, VS Code, or Android. Choose **KiCanvas** (`MIT`) for a minimal 2D-only custom element, or **InteractiveHtmlBom** (`MIT`) for dedicated manual bench assembly sheets.
+- **Is KiCad WebView free for commercial and proprietary websites or applications?**
+  Yes. KiCad WebView is licensed under **MPL-2.0**, permitting personal, open-source, and commercial/proprietary integration without royalties (preserve notices and file-level source availability on covered MPL files).
+- **How can I share an interactive KiCad board offline in Slack, email, or an archive?**
+  Use the browser-only [HTML exporter](https://wayri.github.io/assets/demos/export.html) (or `standalone-html.mjs`) to bundle your `.kicad_sch`, `.kicad_pcb`, or `.zip` project and the viewer into one self-contained `.html` file.
+
 ## Build & Verify Locally
 
 Requires Node.js 22+ for development (visitors need no Node.js):
@@ -196,6 +209,6 @@ npm ci && npm run build:3d && npm run build && npm test && npm run preview
 ## Scope, Docs & License
 
 - **Read-only viewer:** Does not edit KiCad files, run native ERC/DRC/SPICE engines, or certify manufacturing readiness. See [compatibility & limits](docs/KICAD-COMPATIBILITY.md) and [mobile guidance](docs/MOBILE-PERFORMANCE.md).
-- **Docs:** [Public API](docs/PUBLIC-API.md) · [API stability and upgrades](docs/API-STABILITY.md) · [Hosting](docs/HOSTING.md) · [Examples](examples/) · [Integrations](integrations/README.md) · [Security](SECURITY.md)
+- **Docs:** [Public API](docs/PUBLIC-API.md) · [API stability and upgrades](docs/API-STABILITY.md) · [Hosting](docs/HOSTING.md) · [Examples](examples/) · [Integrations](integrations/README.md) · [Security](SECURITY.md) · [AI/LLM Reference (`llms-full.txt`)](https://wayri.github.io/llms-full.txt)
 - **License:** **[MPL-2.0](LICENSE)** — free for personal and commercial use, including proprietary host apps (keep notices and covered-file source availability; [details](LICENSING.md) · [third-party notices](THIRD-PARTY-NOTICES.md)). Independent of KiCad.
 - **Support:** Voluntary [sponsorship](https://wayri.github.io/kicad-webview/sponsor/) or optional paid integration support at **support.kivi@sigharmonic.com**.
