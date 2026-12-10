@@ -65,7 +65,7 @@ export class KiCadViewer extends EventTarget {
     this.root = host.ownerDocument.createElement('div');
     this.root.style.cssText = 'display:flex;flex-direction:column;width:100%;height:100%;min-height:0;overflow:hidden;position:relative;container-type:inline-size';
     this.stage = host.ownerDocument.createElement('div');
-    this.stage.style.cssText = 'position:relative;flex:1;min-height:0;overflow:hidden';
+    this.stage.style.cssText = 'position:relative;flex:1;min-height:0;overflow:hidden;isolation:isolate';
     this.status = host.ownerDocument.createElement('div');
     this.status.setAttribute('role', 'status');
     this.status.style.cssText = '';

@@ -15,9 +15,8 @@ const STYLE = `
 [data-workspace-ribbon] .viewer-tabs{display:flex;gap:2px;white-space:nowrap}
 [data-workspace-ribbon] .viewer-tabs button{padding-inline:6px}
 [data-workspace-ribbon] .viewer-tabs button[aria-pressed=true]{background:var(--workspace-panel);color:var(--workspace-gold);border-color:var(--workspace-gold)}
-[data-workspace-ribbon] .viewer-actions{margin:0;flex-wrap:nowrap}
+[data-workspace-ribbon] .viewer-actions{margin:0;justify-self:end}
 [data-workspace-ribbon] .viewer-more-panel{background:var(--workspace-panel);color:var(--workspace-ink);z-index:24}
-[data-workspace-ribbon] .viewer-more-panel .viewer-layer-list{position:static;max-height:180px;min-width:0;width:100%;margin-top:4px}
 [data-workspace-ribbon] :is(.viewer-display-group,.viewer-expand-control,.viewer-cam-cluster){display:none}
 [data-workspace-ribbon] .viewer-more-panel :is(.viewer-display-group,.viewer-expand-control,.viewer-cam-cluster):not([hidden]){display:flex;max-width:100%;flex-wrap:wrap}
 [data-workspace-ribbon] .workspace-local-open{display:flex;align-items:center;gap:6px;font-weight:600;padding:6px 3px}
@@ -28,7 +27,7 @@ const STYLE = `
 .workspace-3d-tools:not([hidden]){display:flex;flex-wrap:wrap;align-items:center;gap:3px}
 :host([data-workspace]) .viewer-stage-bom{position:relative;flex:1;min-height:0;overflow:auto;background:var(--workspace-blue)}
 .workspace-simulation{background:var(--workspace-panel);color:var(--workspace-ink);padding:12px;font:13px/1.4 system-ui}.workspace-simulation svg{display:block;width:100%;max-height:420px;margin-top:8px;background:var(--workspace-blue);color:var(--workspace-gold)}.workspace-simulation pre{white-space:pre-wrap;overflow-wrap:anywhere}
-@container(max-width:420px){[data-workspace-ribbon]{grid-template-columns:auto minmax(0,1fr) auto}[data-workspace-ribbon] .viewer-tabs button{font-size:11px;padding-inline:5px;min-width:0}[data-workspace-ribbon] .viewer-picker select{padding-right:15px;font-size:12px}[data-workspace-ribbon] .viewer-btn-label{display:none}[data-workspace-ribbon] .viewer-more>summary{font-size:11px;padding-inline:4px}}
+@container(max-width:420px){[data-workspace-ribbon]{grid-template-columns:minmax(0,1fr) auto}[data-workspace-ribbon] .viewer-tabs{grid-column:1 / -1;flex-wrap:wrap}[data-workspace-ribbon] .viewer-tabs button{font-size:11px;padding-inline:5px;min-width:0}[data-workspace-ribbon] .viewer-picker select{padding-right:15px;font-size:12px}[data-workspace-ribbon] .viewer-btn-label{display:none}[data-workspace-ribbon] .viewer-more>summary{font-size:11px;padding-inline:4px}}
 `;
 
 export class WorkspaceViewer extends KiCadViewer {
@@ -52,17 +51,12 @@ export class WorkspaceViewer extends KiCadViewer {
       tabs.append(button);
       this.tabs.set(tab,button);
     }
-    const {views, morePanel, layersMenu, displayGroup, expandControl, camCluster, notesButton} = this.chrome;
-    const toggleNotes=notesButton.onclick;
-    notesButton.onclick=()=>{
-      this.chrome.moreMenu.open=false;
-      toggleNotes();
-    };
+    const {views, morePanel, displayGroup, expandControl, camCluster} = this.chrome;
     views.remove();
     this.toolbar.prepend(tabs);
     this.chrome.fileSelect.onchange=()=>this.applyViewCommand({type:'file',path:this.chrome.fileSelect.value})
       .catch(error=>this.chrome.setStatus(error.message,true));
-    for (const group of [camCluster, displayGroup, expandControl, layersMenu]) morePanel.append(group);
+    for (const group of [camCluster, displayGroup, expandControl]) morePanel.append(group);
     const fileInput = doc.createElement('input');
     fileInput.type = 'file';
     fileInput.multiple = true;
