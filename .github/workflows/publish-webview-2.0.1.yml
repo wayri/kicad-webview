@@ -28,5 +28,5 @@ jobs:
         run: |
           echo 'cce4ab18273c64ac3c3fbdefc7feaa6542c797f960790eb7ffd9e707506601aa  release-artifacts/wayrisignals-kicad-webview-2.0.1.tgz' | sha256sum --check --strict
       - name: Publish exact tarball using npm trusted publishing
-        run: npm publish release-artifacts/wayrisignals-kicad-webview-2.0.1.tgz --ignore-scripts --access public --tag latest
+        run: npm publish ./release-artifacts/wayrisignals-kicad-webview-2.0.1.tgz --ignore-scripts --access public --tag latest
 
