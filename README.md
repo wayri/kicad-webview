@@ -28,7 +28,22 @@ Use KiCad WebView to **embed a KiCad schematic or PCB on a website**, such as a 
 
 For reviewing saved revisions and project files from GitHub or GitLab, see [KiCad Online](https://github.com/wayri/KiCad-Online). The [KiCad viewer guide](https://wayri.github.io/kicad-viewer/) covers both workflows.
 
-## Quick Start (`v1.2.7`)
+**WebView 2.0.0** adds a [single-ribbon workspace and local live preview](docs/WORKSPACE.md) for schematic, PCB, 3D, BoM and simulation results. [Release notes](docs/RELEASE-2.0.0.md) · [Try the workspace](https://wayri.github.io/assets/lib/kicad-webview/releases/2.0.0/workspace.html).
+
+## Quick start
+
+### Workspace 2.0.0 on a website
+
+```html
+<div id="workspace" style="height:70dvh;min-height:360px"></div>
+<script type="module">
+  import { WorkspaceViewer } from 'https://wayri.github.io/assets/lib/kicad-webview/releases/2.0.0/kivi-viewer.js';
+  const viewer = new WorkspaceViewer('#workspace');
+  await viewer.loadProject('/designs/project.json');
+</script>
+```
+
+Use the [GitHub SDK ZIP](https://github.com/wayri/kicad-webview/releases/tag/v2.0.0) for self-hosting. The npm and CDN examples below use the published 1.2.7 distribution.
 
 ### npm / ES Module
 ```sh
@@ -58,11 +73,12 @@ Also available as a self-contained ES module (`dist/kivi-viewer.js`), a code-spl
 
 | Capability | Highlights |
 | --- | --- |
-| **Schematic & PCB** | 60 FPS pan/zoom, layer focus/presets, component/net/bus/property search, copper net highlights, worksheet previews, PCB outline view |
+| **Schematic & PCB** | Accelerated pan/zoom, layer focus/presets, component/net/bus/property search, copper net highlights, worksheet previews, PCB outline view |
 | **Interactive 3D** | Orbit/pan, translucent stackup (`setAppearance('translucent')`), side-aware part focus, exploded layers, fast photoreal studio preset |
 | **Linked Views & Deep Links** | Cross-probe exact saved identities across schematic, PCB, 3D, and hierarchy tree; restore cameras/layers/selections from URLs |
 | **Fabrication & BoM** | Gerber & Excellon layer overlay and measurement, grouped BoM inspection & CSV export, hierarchy SVG export |
 | **Analysis & Interactive Demos** | Render WayriCAD PI/SI/thermal scalar fields with source-hash binding; add virtual LEDs, OLED/TFT displays, buttons, and knobs |
+| **Workspace & Simulation** | One ribbon, saved-edit preview, command-driven camera and tabs, JSON workbook inspection and CSV plots |
 | **Portable Export** | Bundle a board and viewer into one self-contained offline HTML file for Slack, Notion, email, or archives |
 
 ## Showcase
@@ -86,14 +102,16 @@ Give AI agents a live browser viewport while they place components, route traces
 ![Live agentic KiCad WebView demo building a 10x10 mm relaxation oscillator PCB](docs/images/agentic-relax-osc-demo.gif)
 
 ```sh
-node skills/kicad-webview-live-preview/scripts/live_preview.mjs /path/to/kicad-project --view pcb --theme dark
+node scripts/workspace-preview.mjs /path/to/kicad-project
 ```
 
-- **Real-time SSE reload:** Watches `.kicad_pcb`, `.kicad_sch`, `.kicad_pro`, and Gerber/drill files and pushes live updates to `KiCadWebView.Viewer` on every agent write.
+- **Live saved-edit preview:** Watches the project folder and coalesces save notifications. A local command file can change the active tab, zoom and orbit. [Command examples](docs/WORKSPACE.md#follow-saved-updates-and-drive-the-view).
 - **Interactive previews & demos:** Switch between **PCB**, **Schematic**, and **3D** in one click, or bundle a portable offline HTML demo for PRs and reviews.
 - **Localhost-only & zero-dependency:** Runs on `127.0.0.1` with Node.js 22+ and never uploads private designs. See [skills/kicad-webview-live-preview/SKILL.md](skills/kicad-webview-live-preview/SKILL.md).
 
 ## Performance Benchmarks
+
+**2.0.0 Marble BoM import** went from 432.8 to 394.7 ms median, with peak process memory falling from 448.2 to 387.6 MiB and identical reports. These are cold-process BoM measurements. [KERO, Marble and test method](docs/WORKSPACE.md#bom-import-benchmark).
 
 **45 trials across three boards.** Each board compares the optimized WebView candidate, published WebView 1.2.7, KiCanvas, Huaqiu ECAD Viewer SDK, and the KiCad Prism browser engine. The image and tables report medians of all three rounds per board and build.
 

@@ -259,3 +259,25 @@ export declare function createStandaloneHTML(options: StandaloneHTMLOptions): st
 export * from './wayricad-results.js';
 
 export * from './bom.js';
+
+export type WorkspaceTab = 'schematic' | 'pcb' | '3d' | 'bom';
+export type WorkspaceCommand =
+  | {type:'tab'; tab:WorkspaceTab; path?:string; instancePath?:string}
+  | {type:'file'; path:string; instancePath?:string}
+  | {type:'camera'; camera:Camera2D}
+  | {type:'camera3d'; camera:Camera3D | Camera3DPreset}
+  | {type:'zoom'; factor:number}
+  | {type:'orbit'; direction:Parameters<KiCadViewer['rotate3D']>[0]; degrees?:number}
+  | {type:'fit'}
+  | {type:'theme'; theme:Theme}
+  | {type:'properties'; open:boolean};
+export declare class WorkspaceViewer extends KiCadViewer {
+  constructor(target:string|HTMLElement, options?:ViewerOptions);
+  readonly tab:WorkspaceTab|'manufacturing'|'simulation'|undefined;
+  showTab(tab:WorkspaceTab, options?:{path?:string;instancePath?:string}):Promise<boolean>;
+  refreshProject(project:ProjectManifest, options?:LoadOptions):Promise<boolean>;
+  applyViewCommand(command:WorkspaceCommand):Promise<boolean|void>;
+  showSimulation(input:{workbook?:string;plot?:string}):Promise<void>;
+}
+export declare function parseSimulationWorkbook(text:string):{version:number;tabs:{analysis:string;commands:string[];signals:string[];measurements:string[]}[];userDefinedSignals:string[]};
+export declare function parseSimulationCSV(text:string):{xLabel:string;x:Float64Array;series:{name:string;values:Float64Array}[]};

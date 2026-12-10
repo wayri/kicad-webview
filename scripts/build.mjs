@@ -35,7 +35,7 @@ const classic = await esbuild.build({ ...options, entryPoints: [path.join(root, 
 if (Object.values(classic.metafile.outputs).some(item => item.imports.length)) throw new Error('Classic distribution has external imports.');
 if (Object.values(result.metafile.outputs).some(item => item.imports.length))
   throw new Error('Distribution unexpectedly requires external JavaScript imports.');
-for (const name of ['embed.html', 'embed.mjs', 'example.html', 'example.mjs', 'altium-example.html', 'altium-example.mjs', 'direct.html', 'manufacturing.html', 'cdn.html', 'analysis.html', 'analysis.mjs', 'advanced.html', 'advanced.mjs', 'lite.html', 'lite-example.mjs', 'carousel.html', 'carousel.mjs', 'linked.html', 'linked.mjs', 'interactive.html', 'interactive.mjs', 'tft-graphics.mjs', 'hierarchy.html', 'hierarchy-example.mjs', 'presentation.html', 'presentation.mjs', 'stability.html', 'stability.mjs', 'stability-embed.html', 'large-projects.html', 'large-projects.mjs', 'large-projects-embed.html']) {
+for (const name of ['embed.html', 'embed.mjs', 'workspace.html', 'workspace.mjs', 'example.html', 'example.mjs', 'altium-example.html', 'altium-example.mjs', 'direct.html', 'manufacturing.html', 'cdn.html', 'analysis.html', 'analysis.mjs', 'advanced.html', 'advanced.mjs', 'lite.html', 'lite-example.mjs', 'carousel.html', 'carousel.mjs', 'linked.html', 'linked.mjs', 'interactive.html', 'interactive.mjs', 'tft-graphics.mjs', 'hierarchy.html', 'hierarchy-example.mjs', 'presentation.html', 'presentation.mjs', 'stability.html', 'stability.mjs', 'stability-embed.html', 'large-projects.html', 'large-projects.mjs', 'large-projects-embed.html']) {
   writeFileSync(path.join(output, name), readFileSync(path.join(root, 'examples', name), 'utf8')
     .replaceAll("'../src/kicad-viewer.mjs'", "'./kivi-viewer.js'")
     .replaceAll("'../src/index.mjs'", "'./kivi-viewer.js'")
@@ -43,6 +43,7 @@ for (const name of ['embed.html', 'embed.mjs', 'example.html', 'example.mjs', 'a
     .replaceAll("'../src/index-lite.mjs'", "'./lite/kicad-webview-lite.js'")
     .replaceAll("'../src/altium-viewer.mjs'", "'./kivi-viewer.js'")
     .replaceAll('../fixtures/sensor/sensor.kicad_pcb', './demo/project.json')
+    .replaceAll('../fixtures/kero-encoder/project.json', './demo/project.json')
     .replaceAll('__BETA_VERSION__', JSON.parse(readFileSync(path.join(root,'package.json'),'utf8')).version)
     .replaceAll('__VIEWER_INTEGRITY__', 'sha384-'+createHash('sha384').update(readFileSync(path.join(output,'kicad-webview.min.js'))).digest('base64')));
 }
@@ -76,6 +77,8 @@ for (const [source, target] of [
   ['docs/RELEASE-1.2.5.md','RELEASE-1.2.5.md'],
   ['docs/RELEASE-1.2.6.md','RELEASE-1.2.6.md'],
   ['docs/RELEASE-1.2.7.md','RELEASE-1.2.7.md'],
+  ['docs/RELEASE-2.0.0.md','RELEASE-2.0.0.md'],
+  ['docs/WORKSPACE.md','WORKSPACE.md'],
   ['docs/RENDERER-COMPARISON.md','RENDERER-COMPARISON.md'],
   ['docs/RELEASE-1.1.1.md','RELEASE-1.1.1.md'],
   ['docs/QA-1.1.0.md','QA-1.1.0.md'],

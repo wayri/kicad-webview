@@ -1,6 +1,6 @@
 # Public embed API
 
-This reference covers the published SDK **1.2.7**, which implements the stable core contract `EMBED_API_VERSION === '1.0'`. See [stability and upgrades](API-STABILITY.md) and the [website API reference](https://wayri.github.io/kicad-webview/docs/api/).
+This reference covers the SDK **2.0.0**, which implements the stable core contract `EMBED_API_VERSION === '1.0'`. See [stability and upgrades](API-STABILITY.md) and the [website API reference](https://wayri.github.io/kicad-webview/docs/api/).
 
 | Entry point | Use |
 | --- | --- |
@@ -11,7 +11,7 @@ This reference covers the published SDK **1.2.7**, which implements the stable c
 | `/hierarchy`, `/bom`, `/results`, `/html` | Focused entry points for hierarchy, BoM, saved results and standalone HTML. |
 | `/integrations`, `/slack` | Experimental host adapters. |
 
-Browser visitors can use versioned [jsDelivr](https://cdn.jsdelivr.net/npm/@wayrisignals/kicad-webview@1.2.7/dist/kivi-viewer.js) or [UNPKG](https://unpkg.com/@wayrisignals/kicad-webview@1.2.7/dist/kivi-viewer.js) modules directly. Give the mount an explicit height.
+Browser visitors can use the [self-hosted 2.0.0 ES module](https://wayri.github.io/assets/lib/kicad-webview/releases/2.0.0/kivi-viewer.js). The published 1.2.7 SDK remains available via versioned [jsDelivr](https://cdn.jsdelivr.net/npm/@wayrisignals/kicad-webview@1.2.7/dist/kivi-viewer.js) or [UNPKG](https://unpkg.com/@wayrisignals/kicad-webview@1.2.7/dist/kivi-viewer.js) modules directly. Give the mount an explicit height.
 
 ```js
 const viewer = new KiCadWebView.Viewer('#board', {theme:'dark'});
@@ -37,6 +37,10 @@ Events are native CustomEvents with typed `detail`: `ready` (path/view/revision/
 Lifecycle: mount one viewer per container; independent containers have independent cameras, layers and source state. Dispose before reusing a container. Disposal aborts pending work, unregisters listeners and releases renderer resources. In React/Vue/etc., create in mount/effect and call dispose in cleanup; do not create a new instance during every render. A minimal framework-independent lifecycle is `const v = new Viewer(element); await v.load(url); return () => v.dispose()`.
 
 Use static self-hosted assets with an explicit mount height. Cross-origin source downloads require CORS; library credentials are omit by default, with explicit same-origin only. This API is not a cross-origin iframe command bridge. Do not send private/signed URLs through public embed links. Use [review comments](#review-comments) for saved sidecars or a host-supplied write adapter. Native CAD editing, authentication and solver execution remain host responsibilities.
+
+## Workspace viewer
+
+See the [Workspace Viewer guide](WORKSPACE.md) for one-ribbon project navigation, live refresh, typed display commands, and workbook and plot import. The full 2.0.0 SDK exports `WorkspaceViewer`, `parseSimulationWorkbook`, and `parseSimulationCSV`.
 
 ## 3D appearance and statistics
 

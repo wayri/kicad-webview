@@ -200,7 +200,7 @@ export function createViewerChrome(viewer) {
   const escape = event => { if (event.key === 'Escape') { toggleNotes(false); layersMenu.open = false; highlightControls.menu.open=false; moreMenu.open=false; } };
   viewer.surface.addEventListener?.('keydown', escape);
   return {
-    style, toolbar, fileSelect, altiumBadge, layoutButton, threeButton, zoomInButton, zoomOutButton, rotateCcwButton, rotateCwButton, flipButton, fitButton, moreMenu, themeButton, layersMenu, layerList, notesButton, measureButton, inspectorButton, layerFilter, downloadButton, displayGroup, expandControl, expandSlider, navigation, netBubble,
+    style, toolbar, views, morePanel, camCluster, fileSelect, altiumBadge, layoutButton, threeButton, zoomInButton, zoomOutButton, rotateCcwButton, rotateCwButton, flipButton, fitButton, moreMenu, themeButton, layersMenu, layerList, notesButton, measureButton, inspectorButton, layerFilter, downloadButton, displayGroup, expandControl, expandSlider, navigation, netBubble,
     update, setTheme, setStatus, toggleNotes, showNetBubble, hideNetBubble,
     dispose() {
       navigation.dispose();

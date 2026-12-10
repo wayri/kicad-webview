@@ -15,7 +15,7 @@ function checked(source, path) {
   if (typeof source !== 'string') throw new TypeError('Source must be KiCad text.');
   if (new TextEncoder().encode(source).length > MAX_BYTES) throw new Error('Source exceeds 256 MiB.');
   if (typeof path !== 'string' || !path || path.length > 1024 || /[\x00-\x1f\x7f]/.test(path)) throw new TypeError('A source path of at most 1024 characters without control characters is required.');
-  const ast = diff.parse(source), root = kind(ast);
+  const ast = diff.parse(source,{compactCopper:true}), root = kind(ast);
   if (!['kicad_pcb', 'kicad_sch'].includes(root)) throw new Error('Expected a saved KiCad PCB or schematic.');
   let count = 0;
   for (const form of ast) if (Array.isArray(form)) {

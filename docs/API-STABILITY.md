@@ -1,8 +1,12 @@
 # API stability and upgrades
 
-KiCad WebView **1.2.7** is the published SDK release covered by this guide. Its stable core embed contract is **1.0**, reported by `EMBED_API_VERSION`. For integrations, pin the SDK version and use the [public package entry points and declarations](PUBLIC-API.md). The [website API reference](https://wayri.github.io/kicad-webview/docs/api/) includes browser examples. Renderer internals and generated chunk names can change between releases.
+KiCad WebView **2.0.0** is the SDK release covered by this guide. Its stable core embed contract is **1.0**, reported by `EMBED_API_VERSION`. For integrations, pin the SDK version and use the [public package entry points and declarations](PUBLIC-API.md). The [website API reference](https://wayri.github.io/kicad-webview/docs/api/) includes browser examples. Renderer internals and generated chunk names can change between releases.
 
-Within 1.x, removing or incompatibly changing a documented stable method, option, event or typed core export requires a new major version. Minor releases can add backward-compatible capabilities; patch releases can correct bugs. Rendering fidelity, diagnostics and bounded input validation can improve without preserving an earlier incorrect picture or accepting malformed files.
+For the stable core API, removing or incompatibly changing a documented stable method, option, event or typed core export requires a new major version. Minor releases can add backward-compatible capabilities; patch releases can correct bugs. Rendering fidelity, diagnostics and bounded input validation can improve without preserving an earlier incorrect picture or accepting malformed files.
+
+## Upgrading to 2.0.0
+
+The workspace and preview command are additive. `EMBED_API_VERSION` still reports `1.0`. Existing `Viewer` and `ProjectViewer` integrations can keep their mounts, options and view-state payloads. Choose `WorkspaceViewer` for the new ribbon, BoM tab, simulation panel and trusted display commands. See the [workspace guide](WORKSPACE.md).
 
 ## Upgrading from 1.0 or 1.1
 

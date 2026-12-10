@@ -5,6 +5,8 @@ import '../engine/embedded-models.js';
 import './hierarchy-block-diagram.mjs';
 import './inspector-extras.mjs';
 export {ViewerInset} from './viewer-inset.mjs';
+export {WorkspaceViewer} from './workspace-viewer.mjs';
+export {parseSimulationWorkbook,parseSimulationCSV} from './simulation-results.mjs';
 export { KiCadViewer as Viewer } from './kicad-viewer.mjs';
 export { parseManufacturing } from './manufacturing/index.mjs';
 export { readZip } from './archive/zip.mjs';
