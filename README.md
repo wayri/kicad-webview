@@ -28,6 +28,8 @@ Use KiCad WebView to **embed a KiCad schematic or PCB on a website**, such as a 
 
 For reviewing saved revisions and project files from GitHub or GitLab, see [KiCad Online](https://github.com/wayri/KiCad-Online). The [KiCad viewer guide](https://wayri.github.io/kicad-viewer/) covers both workflows.
 
+**Embed controls** keep More and Layers above the drawing. The project selector stays visible on narrow embeds and opens saved schematic subsheets. [Try the KERO workspace](https://wayri.github.io/assets/lib/kicad-webview/releases/2.0.2/workspace.html).
+
 **WebView 2.0.1** reduces PCB rendering work and defers 3D initialization in self-contained viewers. See the [2.0.1 release notes](docs/RELEASE-2.0.1.md).
 
 **WebView 2.0.0** adds a [single-ribbon workspace and local live preview](docs/WORKSPACE.md) for schematic, PCB, 3D, BoM and simulation results. [Release notes](docs/RELEASE-2.0.0.md) · [Try the workspace](https://wayri.github.io/assets/lib/kicad-webview/releases/2.0.2/workspace.html).
@@ -45,11 +47,11 @@ For reviewing saved revisions and project files from GitHub or GitLab, see [KiCa
 </script>
 ```
 
-Use the [GitHub SDK ZIP](https://github.com/wayri/kicad-webview/releases/tag/v2.0.2) for self-hosting. The npm and package CDN examples below use the published 2.0.2 distribution.
+Use the [GitHub SDK ZIP](https://github.com/wayri/kicad-webview/releases/tag/v2.0.2) for self-hosting. The npm command installs the current package. The browser examples pin the 2.0.2 SDK. [Live quick start](https://wayri.github.io/kicad-webview/docs/quick-start/).
 
 ### npm / ES Module
 ```sh
-npm install @wayrisignals/kicad-webview@2.0.2
+npm install @wayrisignals/kicad-webview
 ```
 ```js
 import { Viewer } from '@wayrisignals/kicad-webview';
