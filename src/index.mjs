@@ -1,6 +1,7 @@
 /* Copyright (c) 2026 wayri. SPDX-License-Identifier: MPL-2.0 */
 import '../engine/legacy-kicad.js';
 import '../engine/file-compatibility.js';
+import '../engine/pcb-renderer.js';
 import '../engine/embedded-models.js';
 import './hierarchy-block-diagram.mjs';
 import './inspector-extras.mjs';

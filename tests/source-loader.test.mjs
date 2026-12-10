@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { resolveSource, fetchText, fetchAsset, httpURL } from '../src/source-loader.mjs';
 
+import { savedSourceText } from '../src/saved-source.mjs';
+
 const source = '(kicad_pcb (version 20240108))';
 const revision = 'a'.repeat(40), treeRevision = 'b'.repeat(40);
 const api = 'https://api.github.com/repos/owner/board';
@@ -24,6 +26,29 @@ test('hosted relative drawings resolve against the containing page without crede
     assert.deepEqual(await resolveSource('board.kicad_pcb', { baseURL: 'https://site.example/project/' }),
       { source, path: 'board.kicad_pcb', project: null });
   });
+});
+
+test('large hosted PCBs retain the downloaded UTF-8 and tolerate an inaccurate length header', async () => {
+  const board = '(kicad_pcb (version 20240108) (title_block (title "' + 'x'.repeat(8 * 1024 * 1024) + 'μ")))';
+  const bytes = new TextEncoder().encode('\uFEFF' + board);
+  const split = bytes.length - 5;
+  for (const advertised of [bytes.length, split]) {
+    await withFetch(async () => new Response(new ReadableStream({
+      start(controller) {
+        controller.enqueue(bytes.subarray(0, split));
+        controller.enqueue(bytes.subarray(split));
+        controller.close();
+      },
+    }), { headers: { 'content-length': String(advertised) } }), async () => {
+      const result = await resolveSource('https://site.example/large.kicad_pcb');
+      assert.equal(result.source, board);
+      if (advertised === bytes.length) {
+        assert.equal(savedSourceText(result.sourcePayload), board);
+      } else {
+        assert.equal(result.sourcePayload, undefined);
+      }
+    });
+  }
 });
 
 test('manifest URLs resolve child URLs against the manifest and fetch only the selected drawing', async () => {

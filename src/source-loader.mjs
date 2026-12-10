@@ -2,6 +2,7 @@
 /* Public, browser-only source resolution. No service credentials or filesystem access. */
 import { isDrawingPath, isAltiumPath, isManufacturingPath, isArchivePath, isWorksheetPath } from './source-types.mjs';
 import { detectManufacturing } from './manufacturing/index.mjs';
+import {retainDownloadedBoard} from './saved-source.mjs';
 import { MAX_SOURCE_BYTES } from './project-bounds.mjs';
 const MAX_SOURCE = MAX_SOURCE_BYTES;
 const MAX_METADATA = 8 * 1024 * 1024;
@@ -29,7 +30,7 @@ async function cancelBody(response) {
   try { await response.body?.cancel(); } catch { /* Preserve the original request/limit failure. */ }
 }
 
-async function readResponse(url, { signal, credentials = 'omit', limit = MAX_SOURCE } = {}, binary = false) {
+async function readResponse(url, { signal, credentials = 'omit', limit = MAX_SOURCE, retainBoardBytes = false } = {}, binary = false) {
   credentialMode(credentials);
   if (!Number.isSafeInteger(limit) || limit <= 0 || limit > MAX_SOURCE) throw new TypeError('Invalid download limit.');
   signal?.throwIfAborted();
@@ -40,14 +41,21 @@ async function readResponse(url, { signal, credentials = 'omit', limit = MAX_SOU
     throw new Error(`Design request failed (${response.status}).`);
   }
   const tooLarge = () => new Error(`Design exceeds the ${limit === MAX_SOURCE ? '256 MiB' : limit + ' byte'} download limit.`);
-  if (Number(response.headers.get('content-length')) > limit) {
+  const advertised = Number(response.headers.get('content-length'));
+  if (advertised > limit) {
     await cancelBody(response);
     throw tooLarge();
   }
   if (!response.body?.getReader) throw new Error('Streaming downloads are unavailable; use loadSource.');
   const reader = response.body.getReader(), decoder = new TextDecoder();
+  const type = response.headers.get('content-type') || '';
+  const encoding = response.headers.get('content-encoding');
+  const reserveBoard = retainBoardBytes && !binary && Number.isSafeInteger(advertised)
+    && advertised > MAX_METADATA && (!encoding || encoding === 'identity')
+    && !/\bapplication\/(?:[a-z\d.+-]+\+)?json\b/i.test(type);
+  let boardBytes = reserveBoard ? new Uint8Array(advertised) : null;
+  let chunks = binary ? [] : null;
   let size = 0, source = '';
-  const chunks = binary ? [] : null;
   try {
     for (;;) {
       signal?.throwIfAborted();
@@ -56,10 +64,17 @@ async function readResponse(url, { signal, credentials = 'omit', limit = MAX_SOU
       if (done) break;
       size += value.byteLength;
       if (size > limit) throw tooLarge();
-      if (binary) chunks.push(value.slice());
+      if (boardBytes && size <= boardBytes.length) {
+        boardBytes.set(value, size-value.byteLength);
+      } else if (boardBytes) {
+        // An inaccurate length header falls back to bounded streaming decode.
+        source = decoder.decode(boardBytes.subarray(0,size-value.byteLength),{stream:true});
+        boardBytes = null;
+        source += decoder.decode(value,{stream:true});
+      } else if (binary) chunks.push(value.slice());
       else source += decoder.decode(value, { stream: true });
     }
-    if (!binary) source += decoder.decode();
+    if (!binary && !boardBytes) source += decoder.decode();
   } finally { try { await reader.cancel(); } catch { /* Cleanup must not mask cancellation or size errors. */ } }
   let bytes;
   if (binary) {
@@ -67,7 +82,9 @@ async function readResponse(url, { signal, credentials = 'omit', limit = MAX_SOU
     let offset = 0;
     for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
   }
-  return { source, bytes, size, type: response.headers.get('content-type') || '', url: response.url || String(url) };
+  const sourcePayload = boardBytes ? retainDownloadedBoard(size === boardBytes.length ? boardBytes : boardBytes.slice(0, size)) : undefined;
+  if (sourcePayload) source = sourcePayload.text();
+  return { source, sourcePayload, bytes, size, type, url: response.url || String(url) };
 }
 
 export async function fetchBytes(url, options = {}) { return (await readResponse(url, options, true)).bytes; }
@@ -117,6 +134,8 @@ function normalizeManifest(manifest, baseURL) {
   return { files: Object.freeze(files), ...(manifest.worksheet!==undefined?{worksheet:manifest.worksheet}:{}), ...(manifest.entry !== undefined ? { entry: manifest.entry } : {}) };
 }
 
+const isPCB = path => /\.kicad_pcb$/i.test(path);
+
 async function loadProject(project, options) {
   const requested = options.file || project.entry;
   const entry = requested ? project.files.find(item => item.path === requested && drawing(item.path))
@@ -155,8 +174,8 @@ async function loadProject(project, options) {
     const recognized=new Set(files.map(file=>file.path));
     return {files,path:chosen.path,project:Object.freeze({...retained,entry:chosen.path,files:Object.freeze(project.files.filter(file=>!file.path.toLowerCase().endsWith('.txt')||recognized.has(file.path)))})};
   }
-  const source = await fetchText(entry.url, isWorksheetPath(entry.path)?{...options,limit:2*1024*1024}:options);
-  return { source, path: entry.path, project: retained };
+  const {source,sourcePayload} = await readResponse(entry.url,{...options,retainBoardBytes:isPCB(entry.path),...(isWorksheetPath(entry.path)?{limit:2*1024*1024}:{})});
+  return { source, ...(sourcePayload && {sourcePayload}), path: entry.path, project: retained };
 }
 
 function githubLocation(url, explicitRef) {
@@ -313,7 +332,7 @@ export async function resolveSource(input, { baseURL, signal, ref, file, credent
     let path;try{path=decodeURIComponent(url.pathname.split('/').at(-1));}catch{throw new TypeError('Invalid encoded design filename.');}
     return { altiumBytes: await fetchBytes(url, options), path, project: null };
   }
-  const result = await readResponse(url, { ...options, limit: /\.json$/i.test(url.pathname) ? MAX_METADATA : isWorksheetPath(url.pathname) ? 2*1024*1024 : MAX_SOURCE });
+  const result = await readResponse(url, { ...options, retainBoardBytes:isPCB(url.pathname), limit: /\.json$/i.test(url.pathname) ? MAX_METADATA : isWorksheetPath(url.pathname) ? 2*1024*1024 : MAX_SOURCE });
   if (/\.json$/i.test(url.pathname) || /\bapplication\/(?:[a-z\d.+-]+\+)?json\b/i.test(result.type)) {
     if (result.size > MAX_METADATA) throw new Error('Project manifest exceeds 8 MiB.');
     return loadProject(normalizeManifest(parseJSON(result.source), result.url), options);
@@ -321,5 +340,5 @@ export async function resolveSource(input, { baseURL, signal, ref, file, credent
   let path;
   try { path = decodeURIComponent(url.pathname.split('/').at(-1)); }
   catch { throw new TypeError('Invalid encoded design filename.'); }
-  return { source: result.source, path: path || 'drawing.kicad_pcb', project: null };
+  return { source: result.source, ...(result.sourcePayload && { sourcePayload: result.sourcePayload }), path: path || 'drawing.kicad_pcb', project: null };
 }

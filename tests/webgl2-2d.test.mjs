@@ -4,7 +4,7 @@ import { WebGL2Scene, KiCadWebGL2 } from '../src/webgl2-2d.mjs';
 const { parseRGBA } = KiCadWebGL2;
 
 function createMockWebGL2() {
-  const calls = { texSub: [], draws: [], buffers: [], uploads: [] };
+  const calls = { texSub: [], draws: [], buffers: [], uploads: [], uploadedValues: [] };
   let contextLost = false;
   const gl = {
     VERTEX_SHADER: 0x8b31, FRAGMENT_SHADER: 0x8b30, COMPILE_STATUS: 0x8b81, LINK_STATUS: 0x8b82,
@@ -32,7 +32,10 @@ function createMockWebGL2() {
     createBuffer: () => ({}),
     bindBuffer() {},
     bufferData: (_t, data) => calls.buffers.push(data.byteLength ?? data),
-    bufferSubData: (_t, offset, data) => calls.uploads.push([offset, data.byteLength]),
+    bufferSubData: (_t, offset, data, srcOffset = 0, length = data.length - srcOffset) => {
+      calls.uploads.push([offset, length * data.BYTES_PER_ELEMENT]);
+      calls.uploadedValues.push(...data.subarray(srcOffset, srcOffset + length));
+    },
     deleteBuffer() {},
     createVertexArray: () => ({}),
     bindVertexArray() {},
@@ -176,6 +179,10 @@ test('WebGL2Scene compiles instanced tracks, SDF pads/vias/drills, stencil zones
   assert.equal(scene.drillCount, 1);
   assert.equal(scene.bgPolys.length, 1);
   assert.deepEqual(calls.uploads, [[0, 96]], 'Upload a four-point zone fan and its covering quad');
+  assert.deepEqual(calls.uploadedValues, [
+    0, 0, 20, 0, 20, 20, 0, 0, 20, 20, 0, 20,
+    0, 0, 20, 0, 20, 20, 0, 0, 20, 20, 0, 20,
+  ], 'Preserve every stencil fan and clearing quad vertex');
   assert.equal(scene.overlays.length, 1);
   assert.equal(calls.texSub.length, 0);
 
@@ -189,6 +196,50 @@ test('WebGL2Scene compiles instanced tracks, SDF pads/vias/drills, stencil zones
   assert.equal(calls.texSub[0].h, 1);
   assert.equal(calls.texSub[0].slice[1], 255); // track at index 1 -> accent
   assert.equal(calls.texSub[0].slice[2], 128); // via at index 2 -> keeps gold
+
+  const translatedZone = x => ({
+    ...zone,
+    zoneCoordinates: new Float64Array([x, 0, x + 20, 0, x + 20, 20, x, 20]),
+  });
+  const separate = translatedZone(25), overlap = translatedZone(40);
+  viewport.primitives = [zone, separate, overlap];
+  viewport.netHighlight = null;
+  viewport.netPrimitives.clear();
+  calls.draws.length = 0;
+  assert.equal(scene.render(viewport, helpers, false, 1), true);
+  assert.deepEqual(calls.draws.map(draw => draw.arrays), [[0, 12], [18, 12], [12, 6], [30, 6]]);
+  assert.equal(scene.bgPolys[0].batch.end, 2, 'The overlap remains outside the batch');
+  viewport.netHighlight = {primitives: [overlap]};
+  viewport.netPrimitives = new Set([overlap]);
+  calls.draws.length = 0;
+  assert.equal(scene.render(viewport, helpers, false, 1), true);
+  assert.deepEqual(calls.draws[0].arrays, [0, 6], 'Highlighting retains individual winding passes');
+
+  const customPad = points => ({type: 'pad', kind: 'pad', layer: 'F.Cu', fill: true, stroke: false,
+    points: points.map(([x, y]) => ({x, y})), color: '#c83434'});
+  const quad = customPad([[0, 0], [4, 0], [4, 4], [0, 4]]);
+  const overlappingQuad = customPad([[2, 0], [6, 0], [6, 4], [2, 4]]);
+  const bowTie = customPad([[7, 0], [11, 4], [7, 4], [11, 0]]);
+  viewport.primitives = [quad, overlappingQuad, bowTie];
+  viewport.netHighlight = null;
+  viewport.netPrimitives.clear();
+  calls.draws.length = 0;
+  assert.equal(scene.render(viewport, helpers, false, 1), true);
+  assert.deepEqual(scene.fgPolys.map(p => p.direct), [true, true, false]);
+  assert.deepEqual(calls.draws.map(draw => draw.arrays), [[0, 12], [12, 6], [30, 6]]);
+
+  // Cross the drill staging boundary and verify offsets and record identity.
+  viewport.primitives = Array.from({length: 1025}, (_, index) => ({...drill, x: index, y: 0}));
+  viewport.netHighlight = null;
+  viewport.netPrimitives.clear();
+  calls.uploads.length = 0;
+  calls.uploadedValues.length = 0;
+  assert.equal(scene.render(viewport, helpers, false, 1), true);
+  assert.equal(scene.drillCount, 1025);
+  assert.deepEqual(calls.uploads, [[0, 40960], [40960, 40]]);
+  const bytes = new DataView(Uint8Array.from(calls.uploadedValues).buffer);
+  assert.equal(bytes.getFloat32(40960, true), 1024);
+  assert.equal(bytes.getUint16(40960 + 36, true), 1024);
 
   // Context loss fails closed cleanly
   listeners.get('webglcontextlost')?.({ preventDefault() {} });

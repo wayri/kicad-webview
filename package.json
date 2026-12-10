@@ -1,6 +1,6 @@
 {
   "name": "@wayrisignals/kicad-webview",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "description": "Interactive KiCad schematic, PCB and 3D viewer for the web, with Gerber, Excellon, linked views and offline HTML exports",
   "type": "module",
   "bin": {"kicad-webview":"scripts/workspace-preview.mjs"},
@@ -47,6 +47,7 @@
     "scripts/workspace-client.mjs",
     "docs/WORKSPACE.md",
     "docs/RELEASE-2.0.0.md",
+    "docs/RELEASE-2.0.1.md",
     "dist/kivi-viewer.js",
     "dist/kicad-webview.min.js",
     "dist/embed.html",

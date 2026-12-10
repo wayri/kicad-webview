@@ -1,4 +1,5 @@
 /* Copyright (c) 2026 wayri. SPDX-License-Identifier: MPL-2.0 */
+import {inline3DEngine} from './inline-3d-engine.mjs';
 import {distributionNotice} from './license-notice.mjs';
 import { buildAnalysisDemo } from './build-analysis-demo.mjs';
 import { buildDemoArchive } from './build-demo-archive.mjs';
@@ -22,8 +23,7 @@ const options = {
   banner: { js: distributionNotice(root) },
   plugins: [{ name: 'inline-owned-3d-engine', setup(build) {
     build.onLoad({ filter: /[\\/]src[\\/]three-runtime\.mjs$/ }, () => ({
-      contents: readFileSync(path.join(root, 'engine/vendor/spike-board3d.bundle.js'), 'utf8') +
-        '\nexport function loadThree(){return Promise.resolve(SpikeBoard3D);}\n', loader: 'js',
+      contents: inline3DEngine(readFileSync(path.join(root, 'engine/vendor/spike-board3d.bundle.js'), 'utf8')), loader: 'js',
     }));
   } }],
 };

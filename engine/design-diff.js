@@ -77,6 +77,11 @@
     // temporary byte array when that upper bound already proves the input fits.
     if(source.length>MAX_FILE||source.length>MAX_FILE/3&&sourceByteLength(source)>MAX_FILE)throw new Error("KiCad file exceeds browser parser size limits.");
     const stack = [], roots = [];
+    // Large input substrings can otherwise retain the entire flattened board
+    // after the parser tree is released. Keep the same Unicode code units.
+    const detach = source.length > 8 * 1024 * 1024
+      ? text => text.length >= 13 ? (' '+text).slice(1) : text
+      : text => text;
     // Canonical saved vertices dominate large copper fills. Consume the whole
     // form at once, leaving uncommon whitespace, comments and malformed forms
     // to the general parser.
@@ -186,7 +191,7 @@
           }
         }
         if(!closed)throw new Error("Unterminated quoted KiCad string.");
-        append(skippedDepth?null:{quoted:text});continue;
+        append(skippedDepth?null:{quoted:detach(text)});continue;
       }
       const start = i;
       while (i < source.length) { const code=source.charCodeAt(i);if(code===40||code===41||code===59||code===34||spaceCode(code))break;i++; }
@@ -197,7 +202,7 @@
         const number = Number(token);
         if (!Number.isFinite(number)) throw new Error("Invalid numeric KiCad value.");
         append(number);
-      } else append(token==='xy'?'xy':token);
+      } else append(token==='xy'?'xy':detach(token));
     }
     if (stack.length || roots.length !== 1 || !Array.isArray(roots[0])) {
       throw new Error("Incomplete KiCad S-expression.");

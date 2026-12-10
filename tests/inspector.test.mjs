@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { KiCadViewer } from '../src/kicad-viewer.mjs';
 import { buildInspectionModel, inspectionFields, createInspector } from '../src/inspector.mjs';
+import '../engine/pcb-renderer.js';
 
 const board = `(kicad_pcb (version 20240108) (generator pcbnew)
  (general (thickness 1.6)) (paper "A4")
@@ -35,6 +36,20 @@ test('saved PCB source exposes exact component, pad and track properties without
   assert.equal(row(model.resolve({ uuid: 'track-a', kind: 'track' }), 'Net'), 'GND');
   assert.equal(row(model.find('track-a'), 'Width'), '0.25 mm');
   assert.ok(model.nets.find(net => net.name === 'GND').primitives.length > 0);
+});
+
+test('packed layout inspection preserves saved copper and stable selection identity', () => {
+  const { ast, design, model } = parsed();
+  const options = {kind:'pcb',path:'board.kicad_pcb',design,connectivity:{nets:[]}};
+  const compact = buildInspectionModel(ast,options);
+  const track = compact.find('track-a');
+  assert.deepEqual(track,model.find('track-a'));
+  assert.equal(compact.find('board.kicad_pcb#track-a'),track);
+  assert.equal(compact.resolve({uuid:'track-a',kind:'track'}),track);
+  const duplicate = buildInspectionModel([...ast,ast.at(-1)],options);
+  assert.equal(duplicate.find('track-a'),null);
+  assert.equal(duplicate.find('board.kicad_pcb#track-a').width,.25);
+  assert.deepEqual(duplicate.find('board.kicad_pcb#track-a').primitives,[]);
 });
 
 test('identical references stay independent and ambiguous saved UUIDs never select another component', () => {

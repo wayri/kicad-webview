@@ -2,6 +2,7 @@
 import fs from 'node:fs';
 import {createHash} from 'node:crypto';
 import '../src/kicad-viewer.mjs';
+import '../engine/pcb-renderer.js';
 /** UI demonstration data only: intentionally no electrical/thermal model. */
 export function buildAnalysisDemo(root,output) {
  const source=fs.readFileSync(root+'/fixtures/kero-encoder/Encoder.kicad_pcb','utf8');

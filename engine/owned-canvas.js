@@ -6,6 +6,8 @@
   "use strict";
 
   const MOTION_MIN_PRIMITIVES=4096;
+  const SMALL_WHEEL_LAYOUT=5000;
+  const IMMEDIATE_WHEEL_BUDGET_MS=5;
   const DENSE_PREVIEW_MIN_PRIMITIVES=20000;
   const DENSE_PREVIEW_PAINT_LIMIT=2800;
   const MOTION_SNAPSHOT_MAX_PIXELS=4000000;
@@ -156,17 +158,43 @@
   }
   class SpatialIndex {
     constructor(primitives,geometryBounds){
-      this.primitives=primitives;this.length=primitives.length;this.cells=new Map();this.overflow=[];
-      const boxes=primitives.map(p=>{let b=geometryBounds?.get(p);if(b===undefined){b=spatialBounds(p);geometryBounds?.set(p,b||null);}return b;});let x=Infinity,y=Infinity,right=-Infinity,bottom=-Infinity;
-      for(const b of boxes)if(b){x=Math.min(x,b.x);y=Math.min(y,b.y);right=Math.max(right,b.x+b.w);bottom=Math.max(bottom,b.y+b.h);}
-      this.box={x,y,w:Math.max(.01,right-x),h:Math.max(.01,bottom-y)};this.references=0;
-      for(let i=0;i<boxes.length;i++){
-        const b=boxes[i];if(!b){this.overflow.push(i);continue;}
-        const range=this.range(b),count=(range.x1-range.x0+1)*(range.y1-range.y0+1);
-        if(count>64||this.references+count>1000000){this.overflow.push(i);continue;}
-        for(let cy=range.y0;cy<=range.y1;cy++)for(let cx=range.x0;cx<=range.x1;cx++){const key=cy*64+cx;if(!this.cells.has(key))this.cells.set(key,[]);this.cells.get(key).push(i);}
-        this.references+=count;
+      this.primitives=primitives;this.length=primitives.length;
+      const boxes=new Float64Array(this.length*4);
+      let x=Infinity,y=Infinity,right=-Infinity,bottom=-Infinity;
+      for(let i=0;i<this.length;i++){
+        const primitive=primitives[i],offset=i*4;
+        let bounds=geometryBounds?.get(primitive);
+        if(bounds===undefined){bounds=spatialBounds(primitive);geometryBounds?.set(primitive,bounds||null);}
+        if(!bounds){boxes[offset]=NaN;continue;}
+        boxes[offset]=bounds.x;boxes[offset+1]=bounds.y;boxes[offset+2]=bounds.w;boxes[offset+3]=bounds.h;
+        x=Math.min(x,bounds.x);y=Math.min(y,bounds.y);
+        right=Math.max(right,bounds.x+bounds.w);bottom=Math.max(bottom,bounds.y+bounds.h);
       }
+      this.box={x,y,w:Math.max(.01,right-x),h:Math.max(.01,bottom-y)};
+      // Count each cell first so all retained bucket entries fit one packed index.
+      const offsets=new Uint32Array(4097),ranges=new Uint32Array(this.length);
+      const overflow=[];
+      let references=0;
+      for(let i=0;i<this.length;i++){
+        const offset=i*4;
+        if(Number.isNaN(boxes[offset])){overflow.push(i);continue;}
+        const {x0,y0,x1,y1}=this.range({x:boxes[offset],y:boxes[offset+1],w:boxes[offset+2],h:boxes[offset+3]});
+        const count=(x1-x0+1)*(y1-y0+1);
+        if(count>64||references+count>1000000){overflow.push(i);continue;}
+        // Four 6-bit grid coordinates, with zero reserved for overflow entries.
+        ranges[i]=1+x0+(x1<<6)+(y0<<12)+(y1<<18);
+        for(let cy=y0;cy<=y1;cy++)for(let cx=x0;cx<=x1;cx++)offsets[cy*64+cx+1]++;
+        references+=count;
+      }
+      for(let i=1;i<offsets.length;i++)offsets[i]+=offsets[i-1];
+      const cursors=offsets.slice(0,-1),indices=new Uint32Array(references);
+      for(let i=0;i<ranges.length;i++){
+        if(!ranges[i])continue;
+        const packed=ranges[i]-1;
+        const x0=packed&63,x1=(packed>>>6)&63,y0=(packed>>>12)&63,y1=packed>>>18;
+        for(let cy=y0;cy<=y1;cy++)for(let cx=x0;cx<=x1;cx++)indices[cursors[cy*64+cx]++]=i;
+      }
+      this.offsets=offsets;this.indices=indices;this.references=references;this.overflow=Uint32Array.from(overflow);
     }
     range(b){const grid=(value,origin,size)=>Math.max(0,Math.min(63,Math.floor((value-origin)/size*64)));return {x0:grid(b.x,this.box.x,this.box.w),x1:grid(b.x+b.w,this.box.x,this.box.w),y0:grid(b.y,this.box.y,this.box.h),y1:grid(b.y+b.h,this.box.y,this.box.h)};}
     query(b){
@@ -185,8 +213,8 @@
       for (const index of this.overflow) append(index);
       if(b.x+b.w>=this.box.x&&b.x<=this.box.x+this.box.w&&b.y+b.h>=this.box.y&&b.y<=this.box.y+this.box.h){
         for(let y=range.y0;y<=range.y1;y++)for(let x=range.x0;x<=range.x1;x++){
-          const cell = this.cells.get(y*64+x);
-          if (cell) for (const index of cell) append(index);
+          const cell=y*64+x;
+          for(let offset=this.offsets[cell];offset<this.offsets[cell+1];offset++)append(this.indices[offset]);
         }
       }
       const ordered = indices.subarray(0,count).sort();
@@ -347,8 +375,19 @@
       listen('click',e=>{if(e.pointerType==='touch'&&this.touchNetPick?.(e))return;const r=this.canvas.getBoundingClientRect(),at=this.viewport.camera.screen_to_world({x:e.clientX-r.left,y:e.clientY-r.top});const hit=this.query(at)[0];this.select(hit?{primitive:hit,context:{uuid:hit.uuid,reference:hit.reference,kind:hit.kind,name:hit.name,pinNumber:hit.pinNumber,pinName:hit.pinName,ownerUuid:hit.ownerUuid,connectPoint:hit.connectPoint,parent:hit.ownerUuid?{uuid:hit.ownerUuid}:null}}:null,{multi:Boolean(e.ctrlKey||e.metaKey||e.shiftKey)});});
 
       listen('wheel',e=>{e.preventDefault();const r=this.canvas.getBoundingClientRect(),p={x:e.clientX-r.left,y:e.clientY-r.top},c=this.viewport.camera,before=c.screen_to_world(p);c.zoom=Math.max(.001,Math.min(10000,c.zoom* Math.exp(-Math.max(-100,Math.min(100,e.deltaY))*.004)));const after=c.screen_to_world(p);c.center.x+=before.x-after.x;c.center.y+=before.y-after.y;
-        this.queueWheelSettle(e.timeStamp);
-        this.requestDraw();
+        // Small hardware layouts can submit a leading exact redraw without a
+        // scheduler hop. Events within the same frame still coalesce.
+        if(!this.webgl)this.queueWheelSettle();
+        const exactWheel=this.webgl&&this.pcb&&this.hasSize&&this.primitives.length>0
+          &&!this.drag?.moved&&!this.touchMotion;
+        const now=root.performance?.now() ?? Date.now();
+        const cheapDraw=(this.wheelDrawCost??(this.primitives.length<=SMALL_WHEEL_LAYOUT?0:Infinity))<=IMMEDIATE_WHEEL_BUDGET_MS;
+        if(exactWheel&&cheapDraw&&this.frameRequest===null&&now-(this.lastWheelDraw??-Infinity)>=12){
+          this.drawWheel(now);
+        }else{
+          this.pendingWheelDraw=Boolean(exactWheel);
+          this.requestDraw();
+        }
       },{passive:false});
 
       listen('contextmenu',e=>e.preventDefault());
@@ -404,7 +443,7 @@
     }
 
     get primitives(){return this._primitives;}
-    set primitives(value){this.hoverParts=null;this.hoveredCopper=null;if(this.hoverCanvas)this.hoverCanvas.hidden=true;this.releaseImages();if(this._spatialWarmHandle!=null){root.cancelIdleCallback?.(this._spatialWarmHandle);this._spatialWarmHandle=null;}this._primitives=value;this.spatialIndex=null;this.boardBounds=null;this.geometryBounds=new WeakMap();this.textBoundsCache=new WeakMap();this.ownedGeometry=new Map();for(const p of value||[])if(p.ownerUuid&&p.kind!=='footprint-hit'){const list=this.ownedGeometry.get(p.ownerUuid)||[];list.push(p);this.ownedGeometry.set(p.ownerUuid,list);}if(value?.length>=512&&typeof root.requestIdleCallback==='function')this._spatialWarmHandle=root.requestIdleCallback(()=>{this._spatialWarmHandle=null;if(!this.disposed&&this._primitives===value&&!this.spatialIndex)this.spatialIndex=new SpatialIndex(this.primitives,this.geometryBounds);},{timeout:800});}
+    set primitives(value){this.hoverParts=null;this.hoveredCopper=null;if(this.hoverCanvas)this.hoverCanvas.hidden=true;this.releaseImages();if(this._spatialWarmHandle!=null){root.cancelIdleCallback?.(this._spatialWarmHandle);this._spatialWarmHandle=null;}this._primitives=value;this.spatialIndex=null;this.wheelDrawCost=undefined;this.lastWheelDraw=undefined;this.pendingWheelDraw=false;this.boardBounds=null;this.geometryBounds=new WeakMap();this.textBoundsCache=new WeakMap();this.ownedGeometry=new Map();for(const p of value||[])if(p.ownerUuid&&p.kind!=='footprint-hit'){const list=this.ownedGeometry.get(p.ownerUuid)||[];list.push(p);this.ownedGeometry.set(p.ownerUuid,list);}if(value?.length>=512&&typeof root.requestIdleCallback==='function')this._spatialWarmHandle=root.requestIdleCallback(()=>{this._spatialWarmHandle=null;if(!this.disposed&&this._primitives===value&&!this.spatialIndex)this.spatialIndex=new SpatialIndex(this.primitives,this.webgl?null:this.geometryBounds);},{timeout:800});}
     releaseImages(){for(const entry of this.images?.values()||[]){if(!entry.image)continue;entry.image.onload=entry.image.onerror=null;entry.image.src='';}this.images=new Map();this.imagePixels=0;}
     imageResource(p){
       if(this.images.has(p))return this.images.get(p);
@@ -419,7 +458,7 @@
       if(this.primitives.length<512)return this.primitives;
       const bb=this.boardBounds;
       if(!this.spatialIndex&&bb&&box&&box.x<=bb.x&&box.y<=bb.y&&box.x+box.w>=bb.x+bb.w&&box.y+box.h>=bb.y+bb.h)return this.primitives;
-      if(!this.spatialIndex||this.spatialIndex.length!==this.primitives.length)this.spatialIndex=new SpatialIndex(this.primitives,this.geometryBounds);
+      if(!this.spatialIndex||this.spatialIndex.length!==this.primitives.length)this.spatialIndex=new SpatialIndex(this.primitives,this.webgl?null:this.geometryBounds);
       return this.spatialIndex.query(box);
     }
     geometryVisible(p){if(p.hidden||!objectVisible(p,this.objectVisibility)||(p.kind==='zone'&&this.showFilledCopper===false)||(p.kind==='zone-outline'&&this.showZoneOutlines===false))return false;if(p.kind==='footprint-hit'){const children=this.ownedGeometry?.get(p.ownerUuid||p.uuid);if(children?.length)return children.some(child=>this.geometryVisible(child)&&(!child.layer||this.visibleLayers.has(child.layer)));}return true;}
@@ -686,17 +725,17 @@
         return true;
       }catch{this.webglFailed=true;this.webgl?.dispose();this.webgl=null;return false;}
     }
-    queueWheelSettle(timeStamp){
+    queueWheelSettle(){
       if(typeof setTimeout!=='function')return;
-      const gap=timeStamp-this.lastWheelTime;
-      this.lastWheelTime=timeStamp;
-      // Keep preview frames in a burst. Allow a quiet frame before the
-      // exact redraw, with extra room for slower wheel event streams.
-      const gpuDelay=gap>0&&gap<144?Math.min(124,Math.max(48,gap+16)):48;
-      const delay=this.webgl?gpuDelay:this.primitives.length>=DENSE_PREVIEW_MIN_PRIMITIVES?280:120;
+      const delay=this.primitives.length>=DENSE_PREVIEW_MIN_PRIMITIVES?280:120;
       this.wheelMotion=true;
       if(this.motionTimer!==null)clearTimeout(this.motionTimer);
       this.motionTimer=setTimeout(()=>{this.motionTimer=null;this.wheelMotion=false;this.requestDraw();},delay);
+    }
+    drawWheel(start=root.performance?.now() ?? Date.now()){
+      this.lastWheelDraw=start;
+      this.draw();
+      this.wheelDrawCost=(root.performance?.now() ?? Date.now())-start;
     }
     requestDraw(){
       if(this.disposed||this.frameRequest!==null)return;
@@ -704,8 +743,10 @@
       this.frameRequest=requestAnimationFrame(()=>{
         this.frameRequest=null;
         if(this.disposed)return;
+        const wheel=this.pendingWheelDraw;
+        this.pendingWheelDraw=false;
         if(this.hoverCanvas)this.hoverCanvas.hidden=true;
-        if(!this.drag?.moved&&!this.wheelMotion&&!this.touchMotion){this.draw();return;}
+        if(!this.drag?.moved&&!this.wheelMotion&&!this.touchMotion){if(wheel)this.drawWheel();else this.draw();return;}
         if(this.drawWebGL(true)){
           if(this.motionActive)this.hideMotion();
           this.paintedCamera=null;

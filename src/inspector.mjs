@@ -1,5 +1,6 @@
 /* Copyright (c) 2026 wayri. SPDX-License-Identifier: MPL-2.0 */
 import {createPanelSizing,PANEL_STYLE} from './viewer-panels.mjs';
+import {createPCBRecordIndex} from './pcb-inspection-records.mjs';
 import { MAX_RENDER_PRIMITIVES } from './project-bounds.mjs';
 // Read-only saved-object inspection; supplied connectivity is bounded and source-derived.
 const MAX_PARTS = 50000, MAX_RECORDS = 500000, MAX_FIELDS = 64, MAX_RESULTS = 100, MAX_PRIMITIVES = MAX_RENDER_PRIMITIVES, MAX_MEMBERS = 3000000;
@@ -18,6 +19,7 @@ const legacy = (node, name) => text(value(children(node, 'fp_text').find(item =>
 const dimensions = node => { const entry = child(node, 'size'); return entry ? { x: numeric(entry[1]), y: numeric(entry[2]) } : null; };
 const unique = values => [...new Set(values.filter(Boolean))];
 
+const copperKinds = new Set(['segment', 'arc', 'via', 'zone']);
 const ruleKinds = ['rule_area', 'netclass_flag', 'directive_label'];
 const classNames = (entries, type) => unique((entries || []).filter(entry => entry.type === type).map(entry => entry.name));
 function savedClasses(node, documentKind) {
@@ -37,7 +39,11 @@ export function buildInspectionModel(ast, { kind: documentKind, path = '', desig
     if (identity(node)) identityCounts.set(identity(node), 0); candidateCount++;
     for (const form of node) if (kind(form) === 'pad' && candidateCount++ < MAX_RECORDS && identity(form)) identityCounts.set(identity(form), 0);
   }
-  for (const node of ast || []) if (['segment', 'arc', 'via', 'zone'].includes(kind(node)) && candidateCount++ < MAX_RECORDS && identity(node)) identityCounts.set(identity(node), 0);
+  let copperCount = 0;
+  for (const node of ast || []) if (copperKinds.has(kind(node)) && candidateCount++ < MAX_RECORDS && identity(node)) {
+    identityCounts.set(identity(node), 0);
+    copperCount++;
+  }
   for (const p of (design?.primitives || []).slice(0, MAX_PRIMITIVES)) if (p.uuid && !p.frame) identityCounts.set(p.uuid, 0);
   const forms = Array.isArray(ast) ? [ast] : [], offsets = [0];
   while (forms.length) {
@@ -79,9 +85,19 @@ export function buildInspectionModel(ast, { kind: documentKind, path = '', desig
     return record;
   };
   if ((design?.primitives?.length || 0) > MAX_PRIMITIVES) warnings.push('Inspection geometry lookup is limited to the first 1,500,000 primitives.');
+  const drawingMembers = uuid => {
+    const value = primitiveByUuid.get(uuid);
+    return Array.isArray(value) ? value : value ? [value] : [];
+  };
+  const copper = documentKind === 'pcb' && connectivity && copperCount
+    ? createPCBRecordIndex(path,copperCount,drawingMembers,ambiguous) : null;
   for (const primitive of (design?.primitives || []).slice(0, MAX_PRIMITIVES)) {
     if (primitive.frame) continue;
-    if (primitive.uuid && !ambiguous.has(primitive.uuid)) { const list = primitiveByUuid.get(primitive.uuid) || []; list.push(primitive); primitiveByUuid.set(primitive.uuid, list); }
+    if (primitive.uuid && !ambiguous.has(primitive.uuid)) {
+      const previous = primitiveByUuid.get(primitive.uuid);
+      if (Array.isArray(previous)) previous.push(primitive);
+      else primitiveByUuid.set(primitive.uuid,previous ? [previous,primitive] : primitive);
+    }
     if (primitive.ownerUuid && !ambiguous.has(primitive.ownerUuid)) { const list = primitiveByOwner.get(primitive.ownerUuid) || []; list.push(primitive); primitiveByOwner.set(primitive.ownerUuid, list); }
   }
   const netNames = new Map(children(ast, 'net').map(node => [value(node[1]), text(value(node[2]))]));
@@ -89,7 +105,7 @@ export function buildInspectionModel(ast, { kind: documentKind, path = '', desig
   const evidence = (uuid, kind) => uuid && !ambiguous.has(uuid)
     ? connectivity?.objectClasses?.get((path || 'drawing.kicad_sch') + '/' + kind + ':uuid:' + uuid)
     : undefined;
-  const members = uuid => uuid && !ambiguous.has(uuid) ? boundedMembers([primitiveByUuid.get(uuid) || [], primitiveByOwner.get(uuid) || []]) : [];
+  const members = uuid => uuid && !ambiguous.has(uuid) ? boundedMembers([drawingMembers(uuid), primitiveByOwner.get(uuid) || []]) : [];
   if (documentKind === 'pcb' || documentKind === 'schematic') {
     const nodes = partNodes;
     if (nodes.length > MAX_PARTS) warnings.push('Part search is limited to the first 50,000 saved parts.');
@@ -114,7 +130,7 @@ export function buildInspectionModel(ast, { kind: documentKind, path = '', desig
       if (documentKind !== 'pcb') continue;
       const pads = children(node, 'pad');
       for (const [padIndex, pad] of pads.entries()) {
-        const padUuid = identity(pad), matching = padUuid && !ambiguous.has(padUuid) ? boundedMembers([primitiveByUuid.get(padUuid) || []], uuid) : [];
+        const padUuid = identity(pad), matching = padUuid && !ambiguous.has(padUuid) ? boundedMembers([drawingMembers(padUuid)], uuid) : [];
         const rendered = matching.find(p => p.kind === 'pad'), local = point(pad), angle = (part.rotation || 0) * Math.PI / 180;
         const world = rendered?.padCenter || (at && local ? { x: at.x + local.x * Math.cos(angle) + local.y * Math.sin(angle), y: at.y - local.x * Math.sin(angle) + local.y * Math.cos(angle) } : null);
         const drill = child(pad, 'drill'), oval = value(drill?.[1]) === 'oval';
@@ -138,11 +154,17 @@ export function buildInspectionModel(ast, { kind: documentKind, path = '', desig
         if (records >= MAX_RECORDS) break;
         continue;
       }
-      if (!['segment', 'arc', 'via', 'zone'].includes(kind(node))) continue;
+      if (!copperKinds.has(type)) continue;
       const uuid = identity(node); if (!uuid) continue;
-      add({ id: `${path}#${uuid}`, uuid, type: kind(node), net: net(node), layer: text(field(node, 'layer')), layers: unique((primitiveByUuid.get(uuid) || []).map(p => p.layer)),
+      if (copper) {
+        copper.add(uuid,type,net(node),text(field(node,'layer')),point(node)||point(node,'start'),point(node,'end'),
+          numeric(field(node,'width')),numeric(field(node,'size')),numeric(field(node,'drill')));
+        if (++records >= MAX_RECORDS) break;
+        continue;
+      }
+      add({ id: `${path}#${uuid}`, uuid, type: kind(node), net: net(node), layer: text(field(node, 'layer')), layers: unique(drawingMembers(uuid).map(p => p.layer)),
         position: point(node) || point(node, 'start'), end: point(node, 'end'), width: numeric(field(node, 'width')), size: numeric(field(node, 'size')), drill: numeric(field(node, 'drill')),
-        primitives: primitiveByUuid.get(uuid) || [], path });
+        primitives: drawingMembers(uuid), path });
       if (records >= MAX_RECORDS) break;
     }
   } else if (documentKind === 'manufacturing') {
@@ -153,10 +175,13 @@ export function buildInspectionModel(ast, { kind: documentKind, path = '', desig
       if (records >= MAX_RECORDS) break;
     }
   }
+  primitiveByOwner.clear();
+  const findId = id => copper?.byId(id) || byId.get(id) || null;
+  const findUuid = id => byUuid.get(id) || copper?.byUuid(id) || null;
   function resolve(item) {
     if (!item) return null;
     const uuid = text(item.uuid || item.id), owner = text(item.ownerUuid || item.parent?.uuid);
-    const direct = byUuid.get(uuid) || byId.get(uuid);
+    const direct = findUuid(uuid) || findId(uuid);
     if (direct?.type === 'pad' || direct && !['pad', 'pin', 'pin-marker', 'pin-name', 'pin-number'].includes(item.kind)) return direct;
     const part = (owner && byUuid.get(owner)) || (direct?.type === 'part' ? direct : null);
     if (part?.type === 'part' && item.pinNumber !== undefined) {
@@ -171,7 +196,7 @@ export function buildInspectionModel(ast, { kind: documentKind, path = '', desig
     if (direct) return direct;
     return { id: uuid, type: item.kind || item.type || 'object', reference: text(item.reference || item.ref), value: text(item.value), layer: text(item.layer),
       net: text(item.netName || item.net), number: text(item.pinNumber), name: text(item.pinName), position: item.connectPoint || null,
-      layers: unique((primitiveByUuid.get(uuid) || []).map(p => p.layer)), fields: [], primitives: primitiveByUuid.get(uuid) || [], metadata: item, path };
+      layers: unique(drawingMembers(uuid).map(p => p.layer)), fields: [], primitives: drawingMembers(uuid), metadata: item, path };
   }
   const nets = new Map();
   if (!connectivity && documentKind === 'pcb') for (const record of byId.values()) if (record.net && record.primitives?.length) {
@@ -203,7 +228,7 @@ export function buildInspectionModel(ast, { kind: documentKind, path = '', desig
     for (const primitive of group.primitives) byPrimitiveNet.set(primitive, byPrimitiveNet.has(primitive) && byPrimitiveNet.get(primitive) !== group ? null : group);
   }
   const netFor = record => { const found = new Set((record?.primitives || []).map(p => byPrimitiveNet.get(p)).filter(Boolean)); return found.size === 1 ? [...found][0] : null; };
-  return { ast: documentKind === 'schematic' ? ast : null, design, kind: documentKind, parts, warnings, nets: groups, netFor, netForPrimitive: p => byPrimitiveNet.get(p) || null, resolve, find: id => byId.get(id) || byUuid.get(id) || null, findBySchematicUuid: id => bySchematicUuid.get(id) || [], findBySchematicPath: p => bySchematicPath.get(p) || [], findNet: id => netById.get(id) || ((netsByName.get(id)?.length === 1) ? netsByName.get(id)[0] : null), netsNamed: name => netsByName.get(name) || [] };
+  return { ast: documentKind === 'schematic' ? ast : null, design, kind: documentKind, parts, warnings, nets: groups, netFor, netForPrimitive: p => byPrimitiveNet.get(p) || null, resolve, find: id => findId(id) || findUuid(id), findBySchematicUuid: id => bySchematicUuid.get(id) || [], findBySchematicPath: p => bySchematicPath.get(p) || [], findNet: id => netById.get(id) || ((netsByName.get(id)?.length === 1) ? netsByName.get(id)[0] : null), netsNamed: name => netsByName.get(name) || [] };
 }
 
 const numberText = n => Number.isFinite(n) ? String(Math.round(n * 1e6) / 1e6) : '';

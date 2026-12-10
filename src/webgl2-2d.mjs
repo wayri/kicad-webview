@@ -6,6 +6,58 @@ const CAT_IDS = Object.freeze({
   polygons: 6, regions: 7, graphics: 8, bodies: 9, dimensions: 10, rooms: 11,
 });
 
+const MAX_POLYGON_BATCH = 32;
+
+// Four distinct, consistently turning vertices describe a simple convex quad.
+// Check the uploaded coordinates so rounded or degenerate pads keep winding fill.
+function convexPadQuad(coords) {
+  let winding = 0;
+  for (let vertex = 0; vertex < 4; vertex++) {
+    const a = vertex * 2, b = ((vertex + 1) & 3) * 2, c = ((vertex + 2) & 3) * 2;
+    const dx = coords[b] - coords[a], dy = coords[b + 1] - coords[a + 1];
+    const ex = coords[c] - coords[b], ey = coords[c + 1] - coords[b + 1];
+    const turn = Math.sign(dx * ey - dy * ex);
+    if (!turn || (winding && turn !== winding)) return false;
+    winding = turn;
+  }
+  return true;
+}
+
+// Stencil accumulation and clearing commute only for disjoint coverage.
+// Use the uploaded Float32 bounds and preserve the original polygon order.
+function batchPolygons(polygons) {
+  for (let start = 0; start < polygons.length;) {
+    const first = polygons[start];
+    let end = start + 1, fanCount = first.fanCount;
+    let {minX, minY, maxX, maxY} = first;
+    for (; end < polygons.length && end - start < MAX_POLYGON_BATCH; end++) {
+      const next = polygons[end];
+      if (next.layerId !== first.layerId || next.rgba !== first.rgba || next.flags !== first.flags ||
+          next.direct !== first.direct || next.fanStart !== first.fanStart + fanCount ||
+          next.quadStart !== first.quadStart + (end - start) * 6) break;
+      let disjoint = true;
+      for (let i = start; !first.direct && i < end; i++) {
+        const prior = polygons[i];
+        if (!(Math.fround(next.minX) > Math.fround(prior.maxX) ||
+              Math.fround(next.maxX) < Math.fround(prior.minX) ||
+              Math.fround(next.minY) > Math.fround(prior.maxY) ||
+              Math.fround(next.maxY) < Math.fround(prior.minY))) {
+          disjoint = false;
+          break;
+        }
+      }
+      if (!disjoint) break;
+      fanCount += next.fanCount;
+      minX = Math.min(minX, next.minX); minY = Math.min(minY, next.minY);
+      maxX = Math.max(maxX, next.maxX); maxY = Math.max(maxY, next.maxY);
+    }
+    if (end > start + 1) {
+      first.batch = {end, fanCount, quadCount: (end - start) * 6, minX, minY, maxX, maxY};
+    }
+    start = end;
+  }
+}
+
 const colorCache = new Map();
 function parseRGBA(str, alphaMul = 1) {
   const key = str + '|' + alphaMul;
@@ -526,6 +578,21 @@ export class WebGL2Scene {
     };
     this.layerMap = layerMap;
 
+    const upload = (buffer, chunks, tail, byteLength) => {
+      const gl = this.gl;
+      gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+      if (!chunks.length) {
+        gl.bufferData(gl.ARRAY_BUFFER, tail, gl.STATIC_DRAW);
+        return;
+      }
+      gl.bufferData(gl.ARRAY_BUFFER, byteLength, gl.STATIC_DRAW);
+      let offset = 0;
+      for (const chunk of chunks) {
+        gl.bufferSubData(gl.ARRAY_BUFFER, offset, chunk);
+        offset += chunk.byteLength;
+      }
+      if (tail.byteLength) gl.bufferSubData(gl.ARRAY_BUFFER, offset, tail);
+    };
     const segChunks = [];
     let segCap = Math.min(Math.max(256, primitives.length), 65536), segCount = 0;
     let segAB = new ArrayBuffer(segCap * 32), segF32 = new Float32Array(segAB), segU8 = new Uint8Array(segAB), segU16 = new Uint16Array(segAB), segLocal = 0;
@@ -564,13 +631,9 @@ export class WebGL2Scene {
           u16[u + 16] = layerId; u16[u + 17] = flags; u16[u + 18] = primIdx & 0xffff; u16[u + 19] = (primIdx >>> 16) & 0xffff;
           local++; count++;
         },
-        finish() {
-          if (!chunks.length) return { bytes: new Uint8Array(ab, 0, local * 40), count };
-          const out = new Uint8Array(count * 40);
-          let off = 0;
-          for (const c of chunks) { out.set(c, off); off += c.byteLength; }
-          if (local) out.set(new Uint8Array(ab, 0, local * 40), off);
-          return { bytes: out, count };
+        uploadTo(buffer) {
+          upload(buffer, chunks, new Uint8Array(ab, 0, local * 40), count * 40);
+          return count;
         },
       };
     };
@@ -579,46 +642,32 @@ export class WebGL2Scene {
     const drillsAcc = makeShapeAccumulator(1024);
 
     const bgPolys = [], fgPolys = [], drillPolys = [];
-    const polyFloatChunks = [];
-    let polyVertTotal = 0;
-    const addPolyCoords = (coords, nPts, rgba, layerId, flags, primIdx, bucket) => {
+    const polyInputs = [];
+    let polyFanVertices = 0;
+    const addPolyCoords = (coords, nPts, rgba, layerId, flags, primIdx, bucket, direct = false) => {
       if (nPts < 3) return;
       const fanVerts = (nPts - 2) * 3;
-      const chunk = new Float32Array((fanVerts + 6) * 2);
-      const x0 = coords[0], y0 = coords[1];
-      let minX = x0, minY = y0, maxX = x0, maxY = y0, w = 0;
-      for (let i = 1; i < nPts - 1; i++) {
-        const x1 = coords[i * 2], y1 = coords[i * 2 + 1];
-        const x2 = coords[(i + 1) * 2], y2 = coords[(i + 1) * 2 + 1];
-        if (x1 < minX) minX = x1; if (x1 > maxX) maxX = x1;
-        if (y1 < minY) minY = y1; if (y1 > maxY) maxY = y1;
-        chunk[w++] = x0; chunk[w++] = y0;
-        chunk[w++] = x1; chunk[w++] = y1;
-        chunk[w++] = x2; chunk[w++] = y2;
+      let minX = coords[0], minY = coords[1], maxX = minX, maxY = minY;
+      for (let i = 2; i < nPts * 2; i += 2) {
+        const x = coords[i], y = coords[i + 1];
+        if (x < minX) minX = x; if (x > maxX) maxX = x;
+        if (y < minY) minY = y; if (y > maxY) maxY = y;
       }
-      const xl = coords[(nPts - 1) * 2], yl = coords[(nPts - 1) * 2 + 1];
-      if (xl < minX) minX = xl; if (xl > maxX) maxX = xl;
-      if (yl < minY) minY = yl; if (yl > maxY) maxY = yl;
-      chunk[w++] = minX; chunk[w++] = minY;
-      chunk[w++] = maxX; chunk[w++] = minY;
-      chunk[w++] = maxX; chunk[w++] = maxY;
-      chunk[w++] = minX; chunk[w++] = minY;
-      chunk[w++] = maxX; chunk[w++] = maxY;
-      chunk[w++] = minX; chunk[w++] = maxY;
-      const fanStart = polyVertTotal;
-      polyVertTotal += fanVerts + 6;
-      polyFloatChunks.push(chunk);
-      bucket.push({
-        fanStart, fanCount: fanVerts, quadStart: fanStart + fanVerts,
-        minX, minY, maxX, maxY, rgba, layerId, flags, primIdx,
-      });
+      const fanStart = polyFanVertices;
+      polyFanVertices += fanVerts;
+      const polygon = {
+        fanStart, fanCount: fanVerts, quadStart: 0,
+        minX, minY, maxX, maxY, rgba, layerId, flags, primIdx, direct,
+      };
+      polyInputs.push({coords, nPts, polygon});
+      bucket.push(polygon);
     };
-    const addPolyPoints = (pts, rgba, layerId, flags, primIdx, bucket) => {
+    const addPolyPoints = (pts, rgba, layerId, flags, primIdx, bucket, pad = false) => {
       const n = pts.length;
       if (n < 3) return;
       const coords = new Float32Array(n * 2);
       for (let i = 0; i < n; i++) { coords[i * 2] = pts[i].x; coords[i * 2 + 1] = pts[i].y; }
-      addPolyCoords(coords, n, rgba, layerId, flags, primIdx, bucket);
+      addPolyCoords(coords, n, rgba, layerId, flags, primIdx, bucket, pad && n === 4 && convexPadQuad(coords));
     };
 
     const overlays = [];
@@ -723,7 +772,7 @@ export class WebGL2Scene {
 
       const pts = getPts(p);
       if (p.fill && pts.length >= 3) {
-        addPolyPoints(pts, fillRGBA, layerId, flags, i, (p.kind === 'zone' || !viewport.pcb) ? bgPolys : fgPolys);
+        addPolyPoints(pts, fillRGBA, layerId, flags, i, (p.kind === 'zone' || !viewport.pcb) ? bgPolys : fgPolys, p.kind === 'pad');
       }
       if (p.stroke !== false && pts.length >= 2) {
         const hw = (p.width || 0.15) * 0.5;
@@ -740,38 +789,48 @@ export class WebGL2Scene {
     }
 
     const gl = this.gl;
-    let segBytes;
-    if (!segChunks.length) segBytes = new Uint8Array(segAB, 0, segLocal * 32);
-    else {
-      segBytes = new Uint8Array(segCount * 32);
-      let off = 0;
-      for (const c of segChunks) { segBytes.set(c, off); off += c.byteLength; }
-      if (segLocal) segBytes.set(new Uint8Array(segAB, 0, segLocal * 32), off);
-    }
-    const shapesDone = shapesAcc.finish();
-    const drillsDone = drillsAcc.finish();
-
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.segBuf);
-    gl.bufferData(gl.ARRAY_BUFFER, segBytes, gl.STATIC_DRAW);
+    upload(this.segBuf, segChunks, new Uint8Array(segAB, 0, segLocal * 32), segCount * 32);
     this.segCount = segCount;
+    this.shapeCount = shapesAcc.uploadTo(this.shapeBuf);
+    this.drillCount = drillsAcc.uploadTo(this.drillBuf);
 
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.shapeBuf);
-    gl.bufferData(gl.ARRAY_BUFFER, shapesDone.bytes, gl.STATIC_DRAW);
-    this.shapeCount = shapesDone.count;
-
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.drillBuf);
-    gl.bufferData(gl.ARRAY_BUFFER, drillsDone.bytes, gl.STATIC_DRAW);
-    this.drillCount = drillsDone.count;
-
-    if (polyVertTotal > 0) {
+    if (polyFanVertices > 0) {
+      const polyVertTotal = polyFanVertices + polyInputs.length * 6;
       gl.bindBuffer(gl.ARRAY_BUFFER, this.polyBuf);
       gl.bufferData(gl.ARRAY_BUFFER, polyVertTotal * 8, gl.STATIC_DRAW);
-      // Upload each fan without mirroring the entire polygon buffer.
-      let offset = 0;
-      for (const chunk of polyFloatChunks) {
-        gl.bufferSubData(gl.ARRAY_BUFFER, offset, chunk);
-        offset += chunk.byteLength;
+      // Keep both streams in draw order so disjoint runs can share a stencil pass.
+      const staging = new Float32Array(Math.min(polyVertTotal * 2, 32766));
+      let offset = 0, used = 0;
+      const flush = () => {
+        if (!used) return;
+        gl.bufferSubData(gl.ARRAY_BUFFER, offset, staging, 0, used);
+        offset += used * 4;
+        used = 0;
+      };
+      const triangle = (ax, ay, bx, by, cx, cy) => {
+        if (used + 6 > staging.length) flush();
+        staging[used++] = ax; staging[used++] = ay;
+        staging[used++] = bx; staging[used++] = by;
+        staging[used++] = cx; staging[used++] = cy;
+      };
+      for (const {coords, nPts} of polyInputs) {
+        const x = coords[0], y = coords[1];
+        for (let i = 2; i < (nPts - 1) * 2; i += 2) {
+          triangle(x, y, coords[i], coords[i + 1], coords[i + 2], coords[i + 3]);
+        }
       }
+      let quadStart = polyFanVertices;
+      for (const {polygon} of polyInputs) {
+        const {minX,minY,maxX,maxY} = polygon;
+        polygon.quadStart = quadStart;
+        quadStart += 6;
+        triangle(minX, minY, maxX, minY, maxX, maxY);
+        triangle(minX, minY, maxX, maxY, minX, maxY);
+      }
+      flush();
+      batchPolygons(bgPolys);
+      batchPolygons(fgPolys);
+      batchPolygons(drillPolys);
     }
     this.bgPolys = bgPolys;
     this.fgPolys = fgPolys;
@@ -962,10 +1021,13 @@ export class WebGL2Scene {
 
     const drawPolys = (list, pass) => {
       if (!list.length) return;
-      let bound = false;
+      let bound = false, stencil = false;
       for (let i = 0; i < list.length; i++) {
         const poly = list[i];
-        if (poly.maxX < vx0 || poly.minX > vx1 || poly.maxY < vy0 || poly.minY > vy1) continue;
+        const batch = hasSelected ? null : poly.batch;
+        const bounds = batch || poly;
+        if (batch) i = batch.end - 1;
+        if (bounds.maxX < vx0 || bounds.minX > vx1 || bounds.maxY < vy0 || bounds.minY > vy1) continue;
         const flags = poly.flags;
         const catIdx = flags & 15;
         if (catIdx < 15 && (catMask & (1 << catIdx)) === 0) continue;
@@ -1015,24 +1077,33 @@ export class WebGL2Scene {
           gl.uniform2f(this.polyU.u_rot, rotCos, rotSin);
           gl.uniform2f(this.polyU.u_view, c.width, c.height);
           gl.bindVertexArray(this.polyVAO);
+        }
+        if (!hasSelected && poly.direct) {
+          if (stencil) {
+            gl.disable(gl.STENCIL_TEST);
+            stencil = false;
+          }
+          gl.uniform4f(this.polyU.u_polyColor, cr, cg, cb, ca);
+          gl.drawArrays(gl.TRIANGLES, poly.fanStart, batch?.fanCount ?? poly.fanCount);
+          continue;
+        }
+        if (!stencil) {
           gl.enable(gl.STENCIL_TEST);
+          stencil = true;
         }
         gl.colorMask(false, false, false, false);
         gl.stencilFunc(gl.ALWAYS, 0, 0xff);
         gl.stencilOpSeparate(gl.FRONT, gl.KEEP, gl.KEEP, gl.INCR_WRAP);
         gl.stencilOpSeparate(gl.BACK, gl.KEEP, gl.KEEP, gl.DECR_WRAP);
-        gl.drawArrays(gl.TRIANGLES, poly.fanStart, poly.fanCount);
+        gl.drawArrays(gl.TRIANGLES, poly.fanStart, batch?.fanCount ?? poly.fanCount);
 
         gl.colorMask(true, true, true, true);
         gl.stencilFunc(gl.NOTEQUAL, 0, 0xff);
         gl.stencilOp(gl.ZERO, gl.ZERO, gl.ZERO);
         gl.uniform4f(this.polyU.u_polyColor, cr, cg, cb, ca);
-        gl.drawArrays(gl.TRIANGLES, poly.quadStart, 6);
+        gl.drawArrays(gl.TRIANGLES, poly.quadStart, batch?.quadCount ?? 6);
       }
-      if (bound) {
-        gl.disable(gl.STENCIL_TEST);
-        gl.colorMask(true, true, true, true);
-      }
+      if (stencil) gl.disable(gl.STENCIL_TEST);
     };
 
     drawPolys(this.bgPolys, 0);

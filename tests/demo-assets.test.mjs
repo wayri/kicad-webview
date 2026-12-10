@@ -6,6 +6,7 @@ import {createHash} from 'node:crypto';
 import {buildProjectHierarchy} from '../src/project-hierarchy.mjs';
 import {buildInspectionModel} from '../src/inspector.mjs';
 import '../src/kicad-viewer.mjs';
+import '../engine/pcb-renderer.js';
 
 const dist=new URL('../dist/',import.meta.url);
 const data=path=>readFile(new URL(path,dist));

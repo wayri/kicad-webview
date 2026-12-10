@@ -1,4 +1,5 @@
 /* Copyright (c) 2026 wayri. SPDX-License-Identifier: MPL-2.0 */
+import {viewerSourceValue} from './saved-source.mjs';
 import {createLayerControls,createHighlightControls,INSPECTION_STYLE} from './inspection-controls.mjs';
 import {createViewerNavigation,NAVIGATION_STYLE} from './viewer-navigation.mjs';
 /* Compact, shadow-scoped chrome shared by every embedded drawing instance. */
@@ -175,7 +176,7 @@ export function createViewerChrome(viewer) {
       const amount = Math.round(Number(viewer.renderer?.getExpand?.() ?? viewer.renderer?.getExplode?.() ?? 0) || 0);
       expandSlider.value = String(Math.max(0, Math.min(100, amount)));
     }
-    downloadButton.hidden = !viewer.allowDownload || !viewer.source;
+    downloadButton.hidden = !viewer.allowDownload || !viewerSourceValue(viewer);
     altiumBadge.hidden = !viewer.altiumExperimental;
     const hasRenderer = Boolean(viewer.renderer);
     fitButton.disabled = zoomInButton.disabled = zoomOutButton.disabled = !hasRenderer;

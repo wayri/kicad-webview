@@ -1,5 +1,6 @@
 /* Copyright (c) 2026 wayri. SPDX-License-Identifier: MPL-2.0 */
 import {ViewMemory} from './view-memory.mjs';
+import {retainBoardSource,savedSourceText,viewerSourceValue} from './saved-source.mjs';
 import {createLoadingSurface,paintLoading} from './viewer-loading.mjs';
 import * as inspection from './inspection-api.mjs';
 import {rotatedCamera3D} from './viewer-navigation.mjs';
@@ -8,7 +9,6 @@ import '../engine/design-diff.js';
 import '../engine/net-model.js';
 import '../engine/worksheet.js';
 import '../engine/layer-colors.js';
-import '../engine/pcb-renderer.js';
 import '../engine/owned-canvas.js';
 import '../engine/touch-canvas.js';
 import { viewerOwners as owners } from './viewer-host.mjs';
@@ -41,6 +41,11 @@ function awaitOperation(promise, signal) {
 
 /** Read-only, independently mounted schematic / PCB / 3D viewer. */
 export class KiCadViewer extends EventTarget {
+  #sourceValue = null;
+  get sourcePayload() { return this.#sourceValue; }
+  get source() { return savedSourceText(this.#sourceValue); }
+  set source(value) { this.#sourceValue = value; }
+
   constructor(target, { theme = 'light', loadAsset, assetPaths = [], inspectOnSelect = true, appearance = 'realistic', highlightStyle = 'dim', highlightColor = 'source', allowDownload = false } = {}) {
     super();
     const host = typeof target === 'string' ? document.querySelector(target) : target;
@@ -132,7 +137,7 @@ export class KiCadViewer extends EventTarget {
       }
       if (result.files) return this.showManufacturing(result.files, { ...options, view, path: result.path, project: preservedProject || result.project }, operation);
       if (detectManufacturing(result.source, result.path)) return this.showManufacturing([{ source: result.source, path: result.path }], { ...options, view, path: result.path, project: preservedProject || result.project }, operation);
-      return this.showSource(result.source, { path: result.path, view, project: preservedProject || result.project, credentials: options.credentials, textVariables: options.textVariables, instancePath:options.instancePath, worksheetSource:options.worksheetSource }, operation);
+      return this.showSource(result.source, { sourcePayload:result.sourcePayload, path: result.path, view, project: preservedProject || result.project, credentials: options.credentials, textVariables: options.textVariables, instancePath:options.instancePath, worksheetSource:options.worksheetSource }, operation);
     });
   }
 
@@ -209,7 +214,7 @@ export class KiCadViewer extends EventTarget {
     });
   }
 
-  async showSource(source, { path = '', view, project = null, credentials = 'omit', textVariables = project?.textVariables || {}, instancePath, worksheetSource, altiumExperimental = false } = {}, operation) {
+  async showSource(source, { path = '', view, project = null, credentials = 'omit', textVariables = project?.textVariables || {}, instancePath, worksheetSource, sourcePayload, altiumExperimental = false } = {}, operation) {
     this.assertActive();
     let altiumFlag = Boolean(altiumExperimental || project?.altiumExperimental);
     let altiumWarnings = [];
@@ -281,6 +286,9 @@ export class KiCadViewer extends EventTarget {
     if (kind === 'schematic') {
       await awaitOperation(import('../engine/schematic-renderer.js'), operation.signal);
       operation.check();
+    } else if (!globalThis.KiCadPCBRenderer) {
+      await awaitOperation(import('../engine/pcb-renderer.js'), operation.signal);
+      operation.check();
     }
     const design = kind === 'pcb' ? globalThis.KiCadPCBRenderer.build(ast, path, {textVariables,worksheet,deferZonePoints:true})
       : globalThis.KiCadSchematicRenderer.build(ast, path, {...textContext,textVariables,worksheet});
@@ -313,15 +321,20 @@ export class KiCadViewer extends EventTarget {
       const property = name => String(atom(form.find(item => Array.isArray(item) && atom(item[0]) === 'property' && String(atom(item[1])).replaceAll(' ', '').toLowerCase() === name.toLowerCase())?.[2]) || '').slice(0, 1000);
       return { uuid: String(atom(form.find(item => Array.isArray(item) && atom(item[0]) === 'uuid')?.[1]) || '').slice(0, 1000), name: property('Sheetname'), file: property('Sheetfile') };
     }) : [];
-    return this.mountView(view, { source:originalSource instanceof Uint8Array || originalSource instanceof ArrayBuffer ? source : originalSource, path, kind, design, project, credentials, sheetLinks, inspectionModel, inheritedFonts, sourceSnapshot, sourceKey, sourceParser, textVariables, worksheetSource:explicitWorksheet, textInstancePath:instancePath, altiumExperimental: altiumFlag }, operation);
+    const largePCB = kind==='pcb' && source.length>MAX_RETAINED_PCB_SOURCE_CHARS;
+    const retained = largePCB
+      ? sourcePayload ?? retainBoardSource(source, MAX_RETAINED_PCB_SOURCE_CHARS)
+      : originalSource instanceof Uint8Array || originalSource instanceof ArrayBuffer ? source : originalSource;
+    return this.mountView(view, { source:retained, path, kind, design, project, credentials, sheetLinks, inspectionModel, inheritedFonts, sourceSnapshot:largePCB&&view!=='3d'?null:sourceSnapshot, sourceKey, sourceParser, textVariables, worksheetSource:explicitWorksheet, textInstancePath:instancePath, altiumExperimental: altiumFlag,
+      deferUpload:largePCB&&view==='pcb', discardSnapshot:largePCB }, operation);
   }
 
   /** Display imported scalar results; the viewer never runs an engineering solver. */
   async setAnalysis(input) {
     this.assertActive();
     if (this.kind !== 'pcb') throw new Error('Analysis results require a saved PCB design.');
-    const ticket = ++this.analysisTicket, source = this.source, design = this.design;
-    const current = () => !this.disposed && ticket === this.analysisTicket && source === this.source && design === this.design;
+    const ticket = ++this.analysisTicket, payload = viewerSourceValue(this), source = savedSourceText(payload), design = this.design;
+    const current = () => !this.disposed && ticket === this.analysisTicket && payload === viewerSourceValue(this) && design === this.design;
     const { parseAnalysis, analysisSourceHash } = await import('./analysis-results.mjs');
     if (!current()) return false;
     const data = parseAnalysis(input);
@@ -395,7 +408,7 @@ export class KiCadViewer extends EventTarget {
   selectDifferentialPair(id, options) { this.assertActive(); return this.inspector.selectDifferentialPair(id, options); }
   async getPowerTree() {
     this.assertActive();
-    if (!this.source) throw new Error('Load a design first.');
+    if (!viewerSourceValue(this)) throw new Error('Load a design first.');
     const { extractPowerTree } = await import('./power-tree.mjs');
     const files = this.project?.memory
       ? this.project.files.filter(f => /\.(?:kicad_(?:sch|pcb)|schdoc|pcbdoc)$/i.test(f.path) && typeof f.source === 'string').map(f => ({ path: f.path, content: f.source }))
@@ -429,7 +442,7 @@ export class KiCadViewer extends EventTarget {
 
   setView(view, {signal} = {}) {
     return this.runOperation(signal, operation => {
-      if (!this.source) throw new Error('Load a design first.');
+      if (!viewerSourceValue(this)) throw new Error('Load a design first.');
       this.validateView(view);
       return this.mountView(view, null, operation);
     });
@@ -437,6 +450,8 @@ export class KiCadViewer extends EventTarget {
 
   async mountView(view, candidate, operation) {
     operation.stage?.(view==='3d'?'Preparing 3D viewâ€¦':'Preparing drawing viewâ€¦');
+    // Let the completed parser/loader frames unwind before allocating GPU buffers.
+    if(candidate?.deferUpload && typeof requestAnimationFrame==='function') await paintLoading(operation.signal);
     const engine = view === '3d' ? await awaitOperation(loadThree(), operation.signal) : null;
     const manufacturing = view === 'manufacturing' ? await awaitOperation(import('./manufacturing-canvas.mjs'), operation.signal) : null;
     if (!operation.current()) return false; operation.check();
@@ -452,9 +467,10 @@ export class KiCadViewer extends EventTarget {
         const assets = new Map((state.project?.files || []).filter(file => /\.(wrl|glb)$/i.test(file.path)).map(file => [file.path, file.url]));
         const signal = assetController.signal, credentials = state.credentials;
         const projectModels = assets.size ? { assetPaths: [...assets.keys()], loadAsset: path => assets.has(path) ? fetchAsset(assets.get(path), { signal, credentials }) : undefined } : {};
+        const source = savedSourceText(state.source);
         const sourceSnapshot = state.sourceSnapshot ?? (state.sourceKey
-          ? state.sourceParser.prepareProject([{path:state.sourceKey, content:state.source}], {forConnectivity:true, compactCopper:true}) : null);
-        renderer = engine.mountBoard3D(mount, state.source, {
+          ? state.sourceParser.prepareProject([{path:state.sourceKey, content:source}], {forConnectivity:true, compactCopper:true}) : null);
+        renderer = engine.mountBoard3D(mount, source, {
           ...this.modelOptions, ...projectModels,
           ...(this.modelOptions.loadAsset ? { loadAsset: this.modelOptions.loadAsset } : {}),
           sourceSnapshot, sourceKey: state.sourceKey, sourceParser: state.sourceParser,
@@ -500,14 +516,13 @@ export class KiCadViewer extends EventTarget {
       operation.check();
     } catch (error) { renderer?.dispose(); assetController.abort(); mount.remove(); throw error; }
     // Only a fully prepared current operation replaces the visible drawing and its callbacks.
-    if(this.source&&this.renderer)this.viewMemory.remember(this);
+    if(viewerSourceValue(this)&&this.renderer)this.viewMemory.remember(this);
     this.rendererToken = token;
     this.assetController?.abort(); this.stopCamera?.(); this.renderer?.dispose();
     if (candidate) {
       this.clearAnalysis();
-      const { inspectionModel, ...saved } = candidate;
-      // Retain the saved bytes and rendered model without pinning a large PCB tree.
-      if (saved.kind === 'pcb' && saved.source.length > MAX_RETAINED_PCB_SOURCE_CHARS) saved.sourceSnapshot = null;
+      const { inspectionModel, deferUpload, discardSnapshot, ...saved } = candidate;
+      if(discardSnapshot)saved.sourceSnapshot = null;
       Object.assign(this, saved);
       this.inspector.setModel(inspectionModel);
     }
@@ -552,9 +567,10 @@ export class KiCadViewer extends EventTarget {
   downloadCurrentFile() {
     this.assertActive();
     if (!this.allowDownload) throw new Error('File download is disabled for this viewer.');
-    if (!this.source || typeof this.source !== 'string') throw new Error('No downloadable KiCad drawing is loaded.');
+    const source = this.source;
+    if (!source || typeof source !== 'string') throw new Error('No downloadable KiCad drawing is loaded.');
     const doc = this.host.ownerDocument, filename = (this.path?.split('/').pop() || (this.kind === 'schematic' ? 'schematic.kicad_sch' : 'board.kicad_pcb')).replace(/[\\/:*?"<>|]+/g, '_');
-    const blob = new Blob([this.source], { type: 'text/plain;charset=utf-8' });
+    const blob = new Blob([source], { type: 'text/plain;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const link = doc.createElement('a');
     link.href = url; link.download = filename; link.rel = 'noopener';

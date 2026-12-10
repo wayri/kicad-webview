@@ -150,28 +150,78 @@ test('gesture snapshots are coalesced, capped, reused and released',()=>{
  canvas.dispose();assert.equal(disposed,1);assert.equal(snapshot.width*snapshot.height,1);assert.equal(canvas.motionSnapshot,null);assert.equal(canvas.motionTimer,null);
 });
 
-test('WebGL wheel bursts adapt to input gaps and finish with one exact frame at the final camera',()=>{
- let frame,timer,delay;
+test('WebGL wheel bursts coalesce on animation frames and draw exact geometry immediately',()=>{
+ let frame,timers=0,scheduled=0;
  const {canvas,listeners}=runtime(1,{
-   requestAnimationFrame:fn=>(frame=fn,1),cancelAnimationFrame:()=>{frame=null;},
-   setTimeout:(fn,ms)=>(timer=fn,delay=ms,1),clearTimeout:()=>{timer=null;},
+   requestAnimationFrame:fn=>(frame=fn,++scheduled),cancelAnimationFrame:()=>{frame=null;},
+   setTimeout:()=>{timers++;return 1;},
  });
  const painted=[];
  canvas.webgl={dispose(){}};
- canvas.drawWebGL=moving=>{painted.push(moving);return true;};
- const wheel=timeStamp=>listeners.get('wheel')({timeStamp,clientX:400,clientY:300,deltaY:-15,preventDefault(){}});
- wheel(1000);assert.equal(delay,48);frame();
- wheel(1032);assert.equal(delay,48);frame();
- wheel(1078);assert.equal(delay,62);frame();
- wheel(1135);assert.equal(delay,73);frame();
- assert.deepEqual(painted,[true,true,true,true]);
- const camera=canvas.cameraState();
- timer();frame();
- assert.deepEqual(painted,[true,true,true,true,false]);
- assert.deepEqual(canvas.cameraState(),camera);
+ canvas.drawWebGL=moving=>{painted.push({moving,camera:canvas.cameraState()});return true;};
+ const wheel=deltaY=>listeners.get('wheel')({clientX:400,clientY:300,deltaY,preventDefault(){}});
+ wheel(-15);wheel(-30);
+ assert.equal(scheduled,1);
+ const first=canvas.cameraState();
+ frame();
+ assert.deepEqual(painted,[{moving:false,camera:first}]);
+ wheel(15);
+ const final=canvas.cameraState();
+ frame();
+ assert.deepEqual(painted.at(-1),{moving:false,camera:final});
+ assert.equal(timers,0);
  assert.equal(canvas.wheelMotion,false);
- wheel(2500);assert.equal(delay,48);
- canvas.dispose();assert.equal(timer,null);
+ canvas.dispose();
+});
+
+test('small WebGL layouts paint the leading wheel event and coalesce the rest at the latest camera',()=>{
+ let frame,now=0,scheduled=0;
+ const {canvas,listeners}=runtime(1,{
+   performance:{now:()=>now},requestAnimationFrame:fn=>(frame=fn,++scheduled),
+   cancelAnimationFrame:()=>{frame=null;},
+ });
+ canvas.setDocument({primitives:[{type:'circle',x:0,y:0,r:1,layer:'F.Cu'}],layers:['F.Cu']},'small.kicad_pcb');
+ const painted=[];
+ canvas.webgl={dispose(){}};
+ canvas.drawWebGL=moving=>{painted.push({moving,camera:canvas.cameraState()});return true;};
+ const wheel=()=>listeners.get('wheel')({clientX:400,clientY:300,deltaY:-10,preventDefault(){}});
+ wheel();
+ assert.deepEqual(painted,[{moving:false,camera:canvas.cameraState()}]);
+ assert.equal(scheduled,0);
+ now=4;wheel();
+ now=7;wheel();
+ assert.equal(scheduled,1);
+ now=16;frame();
+ assert.equal(painted.length,2);
+ assert.deepEqual(painted.at(-1),{moving:false,camera:canvas.cameraState()});
+ now=17;wheel();
+ assert.equal(scheduled,2,'Coalesce a wheel event immediately after a frame paint');
+ assert.equal(painted.length,2);
+ canvas.dispose();
+});
+
+test('large WebGL layouts use measured draw cost to choose the wheel path',()=>{
+ let frame,now=0,cost=3,paints=0;
+ const {canvas,listeners}=runtime(1,{
+   performance:{now:()=>now},requestAnimationFrame:fn=>(frame=fn,1),cancelAnimationFrame:()=>{frame=null;},
+ });
+ canvas.primitives=new Array(6000).fill({type:'circle',x:0,y:0,r:1,layer:'F.Cu'});
+ canvas.webgl={dispose(){}};
+ canvas.drawWebGL=moving=>{assert.equal(moving,false);paints++;now+=cost;return true;};
+ const wheel=()=>listeners.get('wheel')({clientX:400,clientY:300,deltaY:-10,preventDefault(){}});
+ wheel();
+ assert.equal(paints,0,'An unmeasured large board starts on animation frames');
+ frame();
+ now=20;
+ cost=15;
+ wheel();
+ assert.equal(paints,2,'The fast measured frame enables direct redraw');
+ now=40;
+ wheel();
+ assert.equal(paints,2,'An expensive draw sends subsequent work back to animation frames');
+ frame();
+ assert.equal(paints,3);
+ canvas.dispose();
 });
 
 test('dense motion previews bound context painting while preserving saved picks and selected detail',()=>{

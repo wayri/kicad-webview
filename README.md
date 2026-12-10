@@ -28,6 +28,8 @@ Use KiCad WebView to **embed a KiCad schematic or PCB on a website**, such as a 
 
 For reviewing saved revisions and project files from GitHub or GitLab, see [KiCad Online](https://github.com/wayri/KiCad-Online). The [KiCad viewer guide](https://wayri.github.io/kicad-viewer/) covers both workflows.
 
+**WebView 2.0.1** reduces PCB rendering work and defers 3D initialization in self-contained viewers. See the [2.0.1 release notes](docs/RELEASE-2.0.1.md).
+
 **WebView 2.0.0** adds a [single-ribbon workspace and local live preview](docs/WORKSPACE.md) for schematic, PCB, 3D, BoM and simulation results. [Release notes](docs/RELEASE-2.0.0.md) · [Try the workspace](https://wayri.github.io/assets/lib/kicad-webview/releases/2.0.0/workspace.html).
 
 ## Quick start
@@ -43,11 +45,11 @@ For reviewing saved revisions and project files from GitHub or GitLab, see [KiCa
 </script>
 ```
 
-Use the [GitHub SDK ZIP](https://github.com/wayri/kicad-webview/releases/tag/v2.0.0) for self-hosting. The npm and CDN examples below use the published 1.2.7 distribution.
+Use the [GitHub SDK ZIP](https://github.com/wayri/kicad-webview/releases/tag/v2.0.0) for self-hosting. The npm and CDN examples below use version 2.0.1.
 
 ### npm / ES Module
 ```sh
-npm install @wayrisignals/kicad-webview@1.2.7
+npm install @wayrisignals/kicad-webview@2.0.1
 ```
 ```js
 import { Viewer } from '@wayrisignals/kicad-webview';
@@ -59,7 +61,7 @@ await viewer.load('/designs/project.zip', { view: '3d' });
 ### Direct CDN (No Build Step)
 ```html
 <div id="board" style="height: 70dvh; min-height: 360px"></div>
-<script src="https://cdn.jsdelivr.net/npm/@wayrisignals/kicad-webview@1.2.7/dist/kicad-webview.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@wayrisignals/kicad-webview@2.0.1/dist/kicad-webview.min.js"></script>
 <script>
   const viewer = new KiCadWebView.Viewer('#board', { theme: 'dark' });
   viewer.load('/designs/project.zip', { view: '3d' }).catch(console.error);

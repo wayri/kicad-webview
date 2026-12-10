@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { KiCadViewer } from '../src/kicad-viewer.mjs';
+import '../engine/pcb-renderer.js';
 
 const board = `(kicad_pcb (version 20240108) (generator pcbnew)
   (general (thickness 1.6)) (paper "A4")
@@ -312,7 +313,7 @@ test('named sources parse once across geometry, nets and 3D switches; snapshots 
 test('large board views release the prepared tree and reuse the exact saved source for later 3D', async () => {
   const { viewer } = fixture();
   const original = globalThis.SpikeBoard3D;
-  const source = board + ' '.repeat(8 * 1024 * 1024);
+  const source = '; saved unicode é Ω 🧪\n' + board + ' '.repeat(8 * 1024 * 1024);
   let mounts = 0;
   globalThis.SpikeBoard3D = { mountBoard3D(_host, received, options) {
     assert.equal(received, source);
@@ -323,6 +324,8 @@ test('large board views release the prepared tree and reuse the exact saved sour
   try {
     await viewer.loadSource(source, {path:'large.kicad_pcb'});
     assert.equal(viewer.sourceSnapshot, null);
+    assert.equal(typeof viewer.sourcePayload,'object');
+    assert.equal(viewer.source,source);
     await viewer.setView('3d');
     assert.equal(mounts, 1);
     assert.equal(viewer.sourceSnapshot, null);
