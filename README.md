@@ -115,6 +115,8 @@ node scripts/workspace-preview.mjs /path/to/kicad-project
 
 ## Performance Benchmarks
 
+The [KiCad Online 0.68.20 comparison on Marble and KERO](https://github.com/wayri/KiCad-Online/blob/main/docs/BENCHMARKS.md) is a separate study with its own WebView baseline and trial conditions. The matrix below measures the published WebView 2.0.4 npm package.
+
 **2.0.0 Marble BoM import** went from 432.8 to 394.7 ms median, with peak process memory falling from 448.2 to 387.6 MiB and identical reports. These are cold-process BoM measurements. [KERO, Marble and test method](docs/WORKSPACE.md#bom-import-benchmark).
 
 **36 trials across three boards.** Each board compares the published KiCad WebView 2.0.4 package, KiCanvas, Huaqiu ECAD Viewer SDK, and the KiCad Prism browser engine. The image and tables report medians of all three rounds per board and build.
