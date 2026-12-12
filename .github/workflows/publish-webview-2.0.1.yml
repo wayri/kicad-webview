@@ -1,0 +1,32 @@
+name: Publish audited WebView 2.0.4
+on:
+  push:
+    branches:
+      - codex/webview-2.0.4-publish
+permissions: {}
+jobs:
+  publish:
+    if: github.repository == 'wayri/kicad-webview' && github.event.head_commit.message == 'Publish audited KiCad WebView 2.0.4'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: '24'
+          registry-url: https://registry.npmjs.org
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          repository: wayri/kicad-webview
+          run-id: '48980842239'
+          github-token: ${{ github.token }}
+          name: webview-2.0.4-tarball
+          path: release-artifacts
+      - name: Verify audited tarball
+        run: |
+          echo '05f5604b6287984f838444fcc3e8654744f2cfaf93a6a06bff12b5a494c220a3  release-artifacts/wayrisignals-kicad-webview-2.0.4.tgz' | sha256sum --check --strict
+      - name: Stage exact tarball for npm approval
+        run: npx --yes npm@11.21.3 stage publish ./release-artifacts/wayrisignals-kicad-webview-2.0.4.tgz --ignore-scripts --access public --tag latest
+
