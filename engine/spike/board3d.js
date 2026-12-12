@@ -372,7 +372,7 @@ export function mountBoard3D(container, source, options = {}) {
     for(const layer of copperPlan){const group=copperGroups.get(layer.name);if(group)group.visible=copperVisible(layer);}
     syncViaVisibility();
     translucency.setEnabled(next==='translucent');presentation.apply(['presentation','photoreal-fast'].includes(quality)&&next!=='translucent',{fast:quality==='photoreal-fast'});renderer.shadowMap.enabled=quality!=='low'&&next!=='translucent'&&explode.get()===0;renderer.shadowMap.needsUpdate=true;
-    if((previous==='translucent')!==(next==='translucent'))try{createPipeline();}catch{fallbackQuality('Enhanced quality is unavailable. Balanced rendering is active.');}
+    if((previous==='translucent')!==(next==='translucent'))try{createPipeline();sizeViewport();}catch{fallbackQuality('Enhanced quality is unavailable. Balanced rendering is active.');}
     syncExpansionFade();if(selectionAppearanceReady)setSelection(externalSelection);options.onAppearanceChange?.(next);invalidate();return next;
   }
   appearanceSelect.onchange=()=>applyAppearance(appearanceSelect.value);
