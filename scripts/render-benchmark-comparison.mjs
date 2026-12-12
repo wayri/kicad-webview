@@ -3,10 +3,10 @@ import assert from 'node:assert/strict';
 import {readFileSync, writeFileSync} from 'node:fs';
 
 const file = path => new URL(path, import.meta.url);
-const dataset = JSON.parse(readFileSync(file('../docs/benchmarks/webview-deferred-3d-matrix.json'), 'utf8'));
+const dataset = JSON.parse(readFileSync(file('../docs/benchmarks/webview-2.0.4-layout-matrix.json'), 'utf8'));
 const readme = file('../README.md');
-const report = file('../docs/benchmarks/webview-deferred-3d-trials.md');
-const chart = file('../docs/images/benchmark-deferred-3d.svg');
+const report = file('../docs/benchmarks/webview-2.0.4-layout-trials.md');
+const chart = file('../docs/images/benchmark-webview-2.0.4.svg');
 const start = '<!-- benchmark tables:start -->';
 const end = '<!-- benchmark tables:end -->';
 const dash = '\u2014';
@@ -121,7 +121,7 @@ function renderChart() {
     .card { fill: #1d262e; stroke: #44535e; }
   </style>
   <rect width="100%" height="100%" rx="12" fill="#13191e"/>
-  <text class="title" x="24" y="33">KiCad WebView PCB Layout benchmark</text>
+  <text class="title" x="24" y="33">Published KiCad WebView 2.0.4 PCB Layout benchmark</text>
   <text class="caption" x="24" y="57">${escape(dataset.environment.browser)} / ${escape(dataset.environment.gpu)} / three trials per viewer and board</text>
 ${lines.join('\n')}
 </svg>
@@ -141,9 +141,9 @@ const individualTrials = Object.entries(dataset.fixtures).map(([boardId, board])
 function renderTrialReport() {
   const intro = [
     '# PCB Layout benchmark trials', '',
-    'Every trial in the complete matrix is listed in execution order. Each board ran three rounds with the five builds in rotated order. Round numbers start at 1.', '',
-    'Selection timings use the WebView footprint API and are available for both WebView builds. A dash indicates an unmeasured case. Peak RAM is the sampled sum of Chrome process working sets, which can count shared pages more than once.', '',
-    '[README medians](../../README.md#performance-benchmarks) | [Method](../RENDERER-COMPARISON.md#deferred-3d-and-exact-wheel-redraw) | [Raw GPU samples, timing data and hashes](webview-deferred-3d-matrix.json)', '',
+    'Every trial in the complete matrix is listed in execution order. Each board ran three rounds with the four builds in rotated order. Round numbers start at 1.', '',
+    'Selection timings use the WebView footprint API and are available for WebView 2.0.4. A dash indicates an unmeasured case. Peak RAM is the sampled sum of Chrome process working sets, which can count shared pages more than once.', '',
+    '[README medians](../../README.md#performance-benchmarks) | [Method](../RENDERER-COMPARISON.md#published-webview-204) | [Raw GPU samples, timing data and hashes](webview-2.0.4-layout-matrix.json)', '',
   ];
   for (const board of individualTrials) {
     intro.push(`## ${board.name}`, '');
