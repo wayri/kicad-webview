@@ -16,3 +16,17 @@ jobs:
       - run: npm run build:3d
       - run: npm run build
       - run: npm test
+
+      - name: Pack verified WebView
+        if: github.ref == 'refs/heads/codex/webview-2.0.4-ci'
+        run: |
+          mkdir -p release-artifacts
+          npm pack --ignore-scripts --pack-destination release-artifacts
+      - name: Retain audited-input tarball
+        if: github.ref == 'refs/heads/codex/webview-2.0.4-ci'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: webview-2.0.4-tarball
+          path: release-artifacts/wayrisignals-kicad-webview-2.0.4.tgz
+          if-no-files-found: error
+          retention-days: 3
