@@ -29,7 +29,7 @@ import {createDemoSurfaces} from "./demoSurfaces.mjs";
 import {cameraState3D} from "./cameraState.mjs";
 import {partFocusCamera} from "./partFocus.mjs";
 import {sourceCopperPlan} from "./copperStack.mjs";
-import {drillWallGeometry,copperStrokeBatches,smoothPadOutline,smoothDrillOutline,outerCopperPlacement,zoneSurfaceZ,substrateEnvelope,refineCopperTracks} from './copperGeometry.mjs';
+import {platedPadWalls,roundPadBore,drillWallGeometry,copperStrokeBatches,smoothPadOutline,smoothDrillOutline,outerCopperPlacement,zoneSurfaceZ,substrateEnvelope,refineCopperTracks} from './copperGeometry.mjs';
 import { viewportSceneIdentity } from "@spike/viewportScenePolicy";
 import { populationMask, uniqueComponentIndexes } from "./componentState.mjs";
 import { footprintProxies } from "./footprintProxies.mjs";
@@ -387,7 +387,7 @@ export function mountBoard3D(container, source, options = {}) {
   ];
   // Saved pad/via drill loops cut the substrate itself; NPTH does not need a
   // copper annulus. Cap triangulation work and disclose omissions explicitly.
-  const drilled=new Set(),acceptedDrills=[],acceptedHoleWorld=[];let drillCount=0,drillPoints=0,omittedDrills=0;
+  const platedPads=[],drilled=new Set(),acceptedDrills=[],acceptedHoleWorld=[];let drillCount=0,drillPoints=0,omittedDrills=0;
   const inside=(point,loop)=>{let result=false;for(let i=0,j=loop.length-1;i<loop.length;j=i++){const [a,b]=[loop[i],loop[j]];if((a[1]>point[1])!==(b[1]>point[1])&&point[0]<(b[0]-a[0])*(point[1]-a[1])/(b[1]-a[1])+a[0])result=!result;}return result;};
   const segDistSq=(p,a,b)=>{const dx=b[0]-a[0],dy=b[1]-a[1],l2=dx*dx+dy*dy,t=l2>0?Math.max(0,Math.min(1,((p[0]-a[0])*dx+(p[1]-a[1])*dy)/l2)):0,px=a[0]+t*dx-p[0],py=a[1]+t*dy-p[1];return px*px+py*py;};
   const circleClearOfLoop=(pt,r,loop)=>{const r2=(r+1e-4)*(r+1e-4);for(let i=0,j=loop.length-1;i<loop.length;j=i++)if(segDistSq(pt,loop[j],loop[i])<=r2)return false;return true;};
@@ -415,6 +415,7 @@ export function mountBoard3D(container, source, options = {}) {
       ? true : drillLoopInsideBoard(saved,outer,[...outlineHoles,...nearby.map(d=>d.loop)]);
     if(!validDrill){omittedDrills++;continue;}
     acceptedDrills.push({loop:saved,minX,maxX,minY,maxY,sx:item.at[0],sy:item.at[1],circleRadius});
+    if(item.padType==='thru_hole')platedPads.push(item);
     drilled.add(dedupKey);drillCount++;drillPoints+=points.length;acceptedHoleWorld.push(points);
   }
   if(omittedDrills)geometryDiagnostics.push(`${omittedDrills} drill loops could not be cut within the saved-geometry/triangulation budget.`);
@@ -476,11 +477,25 @@ export function mountBoard3D(container, source, options = {}) {
   for(const via of board.vias){const span=physicalPlan.viaSpans.get(via.id),outline=smoothPadOutline({shape:'circle',width:via.size,height:via.size,drill:via.drill,drillShape:'circle'});if(!outline||!span){omittedVias++;continue;}const key=JSON.stringify([via.size,via.drill,span.zMin,span.zMax]);if(!viaBatches.has(key)){if(viaBatches.size>=128){omittedVias++;continue;}viaBatches.set(key,{outline,span,vias:[]});}viaBatches.get(key).vias.push(via);}
   if(omittedVias)geometryDiagnostics.push(`${omittedVias} via bodies with unsupported annuli or unknown saved spans omitted.`);
   const viaWalls=new THREE.Group();boardGroup.add(viaWalls);
-  const viaWallMaterial=viaBatches.size?configureCopperDepth(new THREE.MeshStandardMaterial({color:physicalColors.exposedCopper,...studioMaterials.copper,side:THREE.DoubleSide,...copperDepthPolicy('barrel')}),'barrel'):null;
+  const walls=platedPadWalls(platedPads,copperPlan);
+  const viaWallMaterial=(viaBatches.size||walls.size)?configureCopperDepth(new THREE.MeshStandardMaterial({color:physicalColors.exposedCopper,...studioMaterials.copper,side:THREE.DoubleSide,...copperDepthPolicy('barrel')}),'barrel'):null;
   for(const[key,batch]of viaBatches){const geometry=drillWallGeometry(THREE,smoothDrillOutline({drill:batch.vias[0].drill,drillShape:'circle'}),batch.span.zMax-batch.span.zMin);
     // Render the saved bore wall, not a solid annulus through the dielectric.
     const mesh=makeInstanced(viaWalls,geometry,viaWallMaterial,batch.vias,(object,via)=>{const[x,y]=world(via.at);object.position.set(x,y,batch.span.zMin);},viewportSceneIdentity('via-barrel',batch.span.through?'through':batch.span.from+'-'+batch.span.to,key));if(mesh){visibilityRecord(mesh,'vias',batch.span.through?'through':batch.span.from+'-'+batch.span.to);pickables.push(mesh);viaExplode.push({mesh,span:batch.span});}}
-  geometryDiagnostics.push('Outer copper uses saved plan centers/thickness (or the disclosed stackup fallback) with a 0.001 mm outward display offset; the substrate spans the outer copper inner faces. Saved zone fills are opaque zero-height display films inset by the smaller of 0.005 mm or one quarter of the copper thickness. Via bodies show the saved drill wall; plating thickness is not inferred.');
+  // Reuse the accepted substrate drills. Keep pad identity, picking and visibility
+  // separate from vias, but stretch both wall types with the saved copper stack.
+  for(const [key,{loop,pads,span}] of walls){
+    const geometry=drillWallGeometry(THREE,loop,span.zMax-span.zMin);
+    const mesh=makeInstanced(viaWalls,geometry,viaWallMaterial,pads,(object,pad)=>{
+      const [x,y]=world(pad.at);
+      object.position.set(x,y,span.zMin);
+      object.rotation.z=(pad.rotation||0)*Math.PI/180;
+    },viewportSceneIdentity('copper-pad','through','wall-'+key));
+    visibilityRecord(mesh,'pads','through');
+    pickables.push(mesh);
+    viaExplode.push({mesh,span,type:'pads'});
+  }
+  geometryDiagnostics.push('Outer copper uses saved plan centers/thickness (or the disclosed stackup fallback) with a 0.001 mm outward display offset; the substrate spans the outer copper inner faces. Saved zone fills are opaque zero-height display films inset by the smaller of 0.005 mm or one quarter of the copper thickness. Vias and plated pads show the saved drill wall; plating thickness is not inferred.');
   const viaCapMaterial=viaBatches.size?copperCapMaterials(THREE,'via',{color:physicalColors.exposedCopper,...studioMaterials.copper}):null;
   const padOnCopper=(item,layer)=>!padCopperAbsent(item)&&(Array.isArray(item.layers)&&item.layers.length
     ? (item.layers.includes(layer)||item.layers.includes('*.Cu')||(item.layers.includes('F&B.Cu')&&['F.Cu','B.Cu'].includes(layer)))
@@ -488,7 +503,12 @@ export function mountBoard3D(container, source, options = {}) {
   const layerDrillHoles=new Map();
   const pushLayerHole=(layer,at,drill,outerDiam)=>{if(!(drill>0&&outerDiam>drill)||!Array.isArray(at))return;const[x,y]=world(at);if(!layerDrillHoles.has(layer))layerDrillHoles.set(layer,[]);if(layerDrillHoles.get(layer).length<4096)layerDrillHoles.get(layer).push({x,y,drillRadius:drill/2,outerRadius:outerDiam/2});};
   for(const via of board.vias){const span=physicalPlan.viaSpans.get(via.id);if(!span)continue;const i0=copperPlan.findIndex(l=>l.name===span.from),i1=copperPlan.findIndex(l=>l.name===span.to);if(i0>=0&&i1>=0){const lo=Math.min(i0,i1),hi=Math.max(i0,i1);for(let i=lo;i<=hi;i++)pushLayerHole(copperPlan[i].name,via.at,via.drill,via.size);}}
-  for(const pad of nativePads){const d=pad.drillWidth||pad.drill;if(pad.nativeType==='thru_hole'&&d>0){for(const {name:layer}of copperPlan)if(padOnCopper(pad,layer))pushLayerHole(layer,pad.at,d,Math.min(pad.width||0,pad.height||0));}}
+  for(const pad of nativePads){
+    const bore=roundPadBore(pad);
+    if(!bore)continue;
+    for(const {name:layer} of copperPlan)if(padOnCopper(pad,layer))
+      pushLayerHole(layer,bore.at,bore.drill,bore.diameter);
+  }
   function buildCopperLayer(layer){
     if(renderedCopperLayers.has(layer))return;
     renderedCopperLayers.add(layer);
@@ -800,9 +820,9 @@ export function mountBoard3D(container, source, options = {}) {
   explodeSlider.oninput=()=>setExplode(Number(explodeSlider.value));
   function syncViaVisibility(){
     const visible=copperPlan.filter(copperVisible);
-    for(const {mesh,span} of viaExplode){
+    for(const {mesh,span,type='vias'} of viaExplode){
       const layer=span.through?'through':span.from+'-'+span.to;
-      mesh.visible=objectVisibility.visible('vias',layer)&&viaIntersectsLayers(span,visible);
+      mesh.visible=objectVisibility.visible(type,layer)&&viaIntersectsLayers(span,visible);
     }
   }
   const copperLayerToggles=new Map();

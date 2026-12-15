@@ -117,6 +117,34 @@ export function smoothPadOutline(pad){
  if(drill&&drill.some(point=>!insideConvex(outline,point)))return {...original,tessellation:{error:Math.max(0,...radii.map(r=>r*(1-Math.cos(Math.PI/64)))),limited:true,reason:'Refined hole containment requires retaining the validated contour resolution.'}};
  return {shape:pad.shape,outline,drill,tessellation:{error:Math.max(0,...plans.map(p=>p.error)),limited:plans.some(p=>p.limited)}};
 }
+// Only feed centered circular bores to the radial track trimmer. A slot
+// or an eccentric drill needs its actual contour, not a guessed diameter.
+export function roundPadBore(pad){
+ const drill=pad.drillWidth??pad.drill;
+ if(pad.padType!=='thru_hole'||pad.drillShape!=='circle'||!(drill>0)||pad.drillOffset?.some(v=>v!==0))return null;
+ const diameter=Math.min(pad.width,pad.height);
+ if(!(diameter>drill)||!['circle','oval','rect','roundrect'].includes(pad.shape))return null;
+ return {at:pad.at,drill,diameter};
+}
+
+export function platedPadWalls(accepted,layers){
+ const batches=new Map();
+ const front=layers.find(l=>l.name==='F.Cu'),back=layers.find(l=>l.name==='B.Cu');
+ if(!front||!back||!(front.z>back.z))return batches;
+ const span={through:true,zMin:back.z,zMax:front.z,from:front.name,to:back.name};
+ for(const pad of accepted){
+  if(pad.padType!=='thru_hole')continue;
+  const key=JSON.stringify([pad.drillShape,pad.drillWidth??pad.drill,pad.drillHeight,pad.drillOffset]);
+  if(!batches.has(key)){
+   const loop=smoothDrillOutline(pad,{minSegments:16});
+   if(!loop)continue;
+   batches.set(key,{loop,span,pads:[]});
+  }
+  batches.get(key).pads.push(pad);
+ }
+ return batches;
+}
+
 /** Open bore surface at the saved drill contour: no guessed plating volume. */
 export function drillWallGeometry(THREE,loop,depth){
  if(!Array.isArray(loop)||loop.length<4||!loop.every(p=>Array.isArray(p)&&p.length===2&&p.every(finite))||!finite(depth)||depth<=0||Math.hypot(loop[0][0]-loop.at(-1)[0],loop[0][1]-loop.at(-1)[1])>EPS)throw Error('Invalid saved drill wall.');
