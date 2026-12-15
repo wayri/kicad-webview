@@ -12,7 +12,25 @@ export function selectionStyle(value={}) {
 export function createSelectionAppearance(THREE, objects) {
   const saved=new Map(),sharedDim=new Map(),sharedHidden=new Map(),sharedAccent=new Map(),sharedState={owned:[]};let currentStyle='';
   const list=value=>Array.isArray(value)?value:[value];
-  function restore(){for(const [object,state]of saved){object.material=state.material;if(object.isInstancedMesh){if(object.instanceColor!==state.instanceColor)object.dispose?.();object.instanceColor=state.instanceColor;object.customDepthMaterial=state.depth;object.customDistanceMaterial=state.distance;}for(const material of state.owned)material.dispose();}for(const material of sharedState.owned)material.dispose();sharedState.owned.length=0;sharedDim.clear();sharedHidden.clear();sharedAccent.clear();saved.clear();currentStyle='';}
+  function restore(){
+    for(const [object,state]of saved){
+      object.material=state.material;
+      if(object.isInstancedMesh){
+        if(object.instanceColor!==state.instanceColor){
+          // Three.js also frees the matrix buffer when releasing temporary colors.
+          // A new attribute makes cached vertex arrays rebind it on the next draw.
+          object.dispose?.();
+          if(object.instanceMatrix)object.instanceMatrix=object.instanceMatrix.clone();
+        }
+        object.instanceColor=state.instanceColor;
+        object.customDepthMaterial=state.depth;
+        object.customDistanceMaterial=state.distance;
+      }
+      for(const material of state.owned)material.dispose();
+    }
+    for(const material of sharedState.owned)material.dispose();
+    sharedState.owned.length=0;sharedDim.clear();sharedHidden.clear();sharedAccent.clear();saved.clear();currentStyle='';
+  }
   function capture(object){
     if(saved.has(object))return saved.get(object);
     const state={material:object.material,instanceColor:object.instanceColor,depth:object.customDepthMaterial,distance:object.customDistanceMaterial,owned:[]};saved.set(object,state);return state;
@@ -37,7 +55,7 @@ export function createSelectionAppearance(THREE, objects) {
     return Array.isArray(state.material)?state.accent:state.accent[0];
   }
   // Only the owned instance-color buffer carries selection flags. No shared
-  // geometry attributes or instance matrices are changed. Negative encoded
+  // geometry attributes or instance transform values are changed. Negative encoded
   // colors retain every source color channel, including zero-valued channels.
   function instanceMaterial(source,state,created=false,fadeContext=false){
     const originalCompile=source.onBeforeCompile,originalKey=source.customProgramCacheKey(),material=created?source:own(source,state);if(created)state.owned.push(material);

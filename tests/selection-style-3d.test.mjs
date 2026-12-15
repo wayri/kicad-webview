@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import path from 'node:path';
+import {createExplodeView} from '../engine/spike/explodeView.mjs';
 import {createSelectionAppearance,selectionStyle} from '../engine/spike/selectionAppearance.mjs';
 const require=createRequire(import.meta.url),THREE=process.env.KICAD_WEB_BUILD_DEPS?require(path.join(process.env.KICAD_WEB_BUILD_DEPS,'three')):require('three');
 const matches=record=>record?.net==='GND';
@@ -71,6 +72,28 @@ test('via plating retains gold in dim, bright and isolate styles without accent 
  const selection=createSelectionAppearance(THREE,()=>[via]);
  for(const mode of ['dim','bright','isolate'])for(const color of ['source','accent']){selection.update(matches,true,matches,{mode,color});assert.equal(via.material.color.getHex(),0xc5aa6c);if(via.instanceColor)assert.ok(via.instanceColor.array[0]>=0);assert.equal(selection.isVisible(via,0),true);if(mode==='isolate')assert.equal(selection.isVisible(via,1),false);}
  selection.dispose();assert.equal(via.material,material);geometry.dispose();material.dispose();
+});
+
+test('clearing a net selection rebinds disposed via transforms before collapse',()=>{
+  const f=fixture(),via=f.mesh,span={zMin:-.8,zMax:.8};
+  via.userData.identity='spike:via-barrel:through:test';
+  const view=createExplodeView(THREE,{layers:[{name:'F.Cu',z:span.zMax},{name:'B.Cu',z:span.zMin}]});
+  let disposedMatrix;
+  via.addEventListener('dispose',()=>{disposedMatrix=via.instanceMatrix;});
+  try{
+    view.set(100);view.barrels(via,span);
+    const expanded=via.instanceMatrix;
+    assert.notDeepEqual(Array.from(expanded.array),f.matrices);
+    f.selection.update(matches,true,matches,{expanded:true,netContext:true});
+    assert.notEqual(via.instanceColor,f.originalColors);
+    f.selection.update(matches,false);
+    assert.equal(via.instanceColor,f.originalColors);
+    assert.equal(disposedMatrix,expanded);
+    assert.notEqual(via.instanceMatrix,disposedMatrix,'Three.js must rebind the released matrix buffer');
+    assert.deepEqual(via.instanceMatrix.array,expanded.array);
+    view.set(0);view.barrels(via,span);
+    assert.deepEqual(Array.from(via.instanceMatrix.array),f.matrices);
+  }finally{f.dispose();via.dispose();}
 });
 
 test('expanded net context fades unrelated via caps and barrels and restores their exact source state',()=>{
